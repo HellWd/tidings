@@ -2,7 +2,7 @@
 
 Tidings reader code and application artwork
 
-Copyright (c) 2026 fuxiaoai
+Copyright (c) 2026 Fuxiao (fuxiaoai)
 
 See the [Apache License, Version 2.0](LICENSE) and [NOTICE](NOTICE).
 

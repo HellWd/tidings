@@ -49,7 +49,7 @@ Tidings 使用 Electron 和 JavaScript。主进程管理阅读库、网络和系
 - 只暂存相关文件。用 `git diff --cached --check` 和 `git diff --cached` 检查变更，再核对提交身份和公开邮箱。
 - 公开 Issue、日志或图片前，清除本机路径、用户名、订阅地址和令牌。不要提交阅读库、配置导出、个人 OPML、签名材料或安装包。
 
-如需报告涉及隐私或安全的问题，请直接联系 **fuxiaoai**（[fxapps@163.com](mailto:fxapps@163.com)）。请先用合成数据说明复现步骤。
+如需报告涉及隐私或安全的问题，请直接联系 **拂晓（fuxiaoai）**（[fxapps@163.com](mailto:fxapps@163.com)）。请先用合成数据说明复现步骤。
 
 ## English
 
@@ -59,4 +59,4 @@ Keep UI strings in [i18n.js](renderer/i18n.js). Check both themes, Chinese and E
 
 Run `npm run test:unit`, `npm run test:smoke` and the relevant suites in the table above. Use synthetic data and loopback servers. Run desktop suites one at a time on an unlocked desktop. Test the packaged app on the target OS. Include reproduction steps, behavior changes, platforms and test results in your pull request. Review staged changes and your public commit identity. Keep personal paths, credentials, feed URLs, logs and binaries out of submissions.
 
-For a privacy or security report, contact **fuxiaoai** at [fxapps@163.com](mailto:fxapps@163.com). Use synthetic data to describe how to reproduce the issue.
+For a privacy or security report, contact **Fuxiao (fuxiaoai)** at [fxapps@163.com](mailto:fxapps@163.com). Use synthetic data to describe how to reproduce the issue.

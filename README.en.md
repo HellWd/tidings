@@ -1,118 +1,289 @@
 <div align="center">
-  <img src="src/main/assets/icon.png" width="88" alt="Tidings">
-  <h1>Tidings 2.0</h1>
-  <p><strong>Never miss a post from the writer who publishes twice a year.</strong></p>
-  <p>Follow blogs, news, communities, videos and podcasts in one desktop RSS reader. Pick the sources you love and catch up on your own time.</p>
-  <p><strong>Free and open source forever</strong> · Unlimited subscriptions · No account required · Local-first</p>
+  <img src="src/main/assets/icon.png" width="92" alt="Tidings">
+  <h1>Tidings</h1>
+  <p><strong>In a faster world, slow down and read what matters.</strong></p>
+  <p>Bring every high-signal source you care about into one calm window—blogs, news, newsletters, forums, podcasts, and videos, read at your own pace.<br>An <strong>AI-native, local-first</strong> open-source desktop RSS reader.</p>
   <p>
-    <a href="https://tidings.info/download/macos?arch=arm64"><strong>Mac · Apple Silicon</strong></a> ·
-    <a href="https://tidings.info/download/macos?arch=x64"><strong>Mac · Intel</strong></a>
+    <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
+    <a href="https://github.com/fuxiaoai/tidings/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/fuxiaoai/tidings?style=flat-square&color=ff5c00"></a>
+    <a href="https://tidings.info/"><img alt="Website" src="https://img.shields.io/badge/website-tidings.info-111827?style=flat-square"></a>
+    <a href="https://github.com/fuxiaoai/tidings-rss"><img alt="Tidings RSS" src="https://img.shields.io/badge/Tidings%20RSS-718%2B%20Curated%20Feeds-16a34a?style=flat-square"></a>
   </p>
-  <p><a href="README.md">简体中文</a> · <a href="#new-to-rss">New to RSS?</a> · <a href="https://github.com/fuxiaoai/tidings-rss">Curated feeds</a> · <a href="https://tidings.info/">Website</a> · <a href="BUILDING.md#english">Build your own</a></p>
+  <p><strong>Free &amp; Open Source Forever (Apache 2.0)</strong> · <strong>AI-Native</strong> · <strong>Local-First</strong> · <strong>No Account</strong> · <strong>Unlimited Feeds</strong></p>
+  <p>
+    <a href="https://tidings.info/download/macos?arch=arm64"><strong>Download for Mac (Apple Silicon)</strong></a> ·
+    <a href="https://tidings.info/download/macos?arch=x64"><strong>Download for Mac (Intel)</strong></a> ·
+    <a href="https://github.com/fuxiaoai/tidings/releases/latest"><strong>GitHub Releases</strong></a>
+  </p>
+  <p>
+    <a href="README.md">简体中文</a> ·
+    <a href="https://tidings.info/">Website</a> ·
+    <a href="#start-reading-in-one-click-with-tidings-rss">Curated Feeds</a> ·
+    <a href="#ai-native-reading-workflow">AI Features</a> ·
+    <a href="#run-and-build-from-source">Build from Source</a> ·
+    <a href="#secondary-development-and-architecture">Develop</a> ·
+    <a href="#license-and-redistribution">License</a> ·
+    <a href="#homepage-and-friends">Friends</a>
+  </p>
 </div>
 
-[![Summary above the article](docs/screenshots/ai-summary-en.webp)](docs/screenshots/ai-summary-en.webp)
+[![Tidings Daily AI Radar and three-pane desktop reader](docs/screenshots/ai-radar-en.webp)](docs/screenshots/ai-radar-en.webp)
 
-## New to RSS?
+## Why Tidings?
 
-You have a favorite essayist, a weekly podcast and a handful of sites you check every morning. What if you could open one window and see everything they’ve published since your last visit?
+Algorithmic feeds push you to scroll faster while remembering less. Classic RSS readers keep the noise out, yet hundreds of unread items still pile up, foreign-language essays remain slow to get through, and great passages vanish once you close the tab.
 
-**RSS is like a newspaper where you choose the bylines.** Subscribe once and new posts arrive in your reader. Leave a Monday essay unread and it’ll still be waiting on Saturday. Tidings adds no sponsored posts or algorithmic recommendations to your feed. You can take your subscriptions with you if you ever switch readers.
+Tidings is built around two ideas:
+
+- **Local-first ownership**: No account, no injected feed ads, no algorithmic feed manipulation. Your subscriptions, articles, highlights, and notes stay on your machine by default. Export anytime via standard OPML, or connect your own FreshRSS server for two-way sync.
+- **AI built into reading, not bolted on**: Start your day with **AI Radar** to cluster unread stories into a high-signal brief, catch the gist of long essays with **Article Summary**, select a passage to **Ask AI in context**, and toggle **paragraph-by-paragraph bilingual translation** with a single keystroke.
+- **Every format in one workspace**: Blogs, news, newsletters, forums with threaded replies, video cards, image galleries, and audio podcasts—each rendered in a layout built for that medium.
+- **Free and open source forever**: Licensed under **Apache License 2.0**, permitting commercial use, with unlimited subscriptions and zero feature paywalls. Bring your own cloud API key or local model (Ollama, LM Studio, and more)—requests go straight from your machine to the provider you choose.
+
+---
+
+## Start Reading in One Click with Tidings RSS
+
+The hardest part of starting with RSS is rarely the reader—it is figuring out what is worth subscribing to and avoiding dead feed links. Tidings solves that on launch.
 
 <table>
   <tr>
-    <td width="36%" align="center"><img src="docs/screenshots/start-en.png" width="240" alt="Import the Top 200 button in an empty Tidings 2.0 library"></td>
+    <td width="35%" align="center"><img src="docs/screenshots/start-en.png" width="240" alt="Import the Top 200 button in an empty Tidings 2.0 library"></td>
     <td>
-      <h3>One click to fill your first library</h3>
-      <p>Open Tidings with an empty local library and click <strong>Import the Top 200</strong> in the middle pane. No file download, feed address or account needed.</p>
-      <p>Our companion project <a href="https://github.com/fuxiaoai/tidings-rss"><strong>Tidings RSS</strong></a> has picked 200 feeds across 14 topics. While they refresh, pick a category on the left and open a story.</p>
-      <p>Prefer a smaller selection? Choose a bundle below or click <strong>+</strong> and paste a favorite blog’s address.</p>
+      <h3>A complete high-signal library in one click</h3>
+      <p>Open Tidings with an empty local library and click <strong>Import the Top 200</strong> in the middle pane—no hunting for URLs, downloading files, or creating an account.</p>
+      <p>Powered by our companion open-source catalog <a href="https://github.com/fuxiaoai/tidings-rss"><strong>Tidings RSS</strong></a>, 200 repeatedly validated Chinese and English sources are organized into 14 topics and begin refreshing immediately.</p>
     </td>
   </tr>
 </table>
 
-### Start with a topic
+### Want to discover more feeds? Explore [Tidings RSS](https://github.com/fuxiaoai/tidings-rss)
 
-An OPML file is a list of subscriptions. Download one below and select **+ → Import OPML** in Tidings. This also works with an existing library. Duplicate addresses are skipped.
+**[Tidings RSS](https://github.com/fuxiaoai/tidings-rss)** is our companion **open-source curated RSS feed directory (CC0 1.0)** built specifically to solve feed discovery and link rot:
 
-| What do you feel like reading? | Get the feeds |
-| --- | --- |
-| A mix of English and Chinese sources | [Top 200](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-top200.opml) |
-| New models, products and experiments | [AI](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-ai.opml) · [Technology media](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-tech-media.opml) |
-| Personal essays and long reads | [Chinese independent blogs](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-blogs.opml) |
-| An episode for the commute | [Podcasts](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-podcasts.opml) · [Videos](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-videos.opml) |
+- **718 actively validated sources across 14 categories**: Covering AI, engineering, security, company engineering blogs, tech media, newsletters, research, world news, independent blogs, communities, culture, videos, and podcasts—each checked across multiple rounds with Tidings' real parser.
+- **Browse individually or import topic bundles**: Ready-to-import standard OPML files that work in Tidings (**+ → Import OPML**, duplicates automatically skipped) as well as any other OPML-compatible RSS reader.
 
-[Browse the full catalog](https://github.com/fuxiaoai/tidings-rss) · [A beginner’s guide to RSS](https://github.com/fuxiaoai/tidings-rss/blob/main/RSS-GUIDE.md)
+| What are you in the mood for? | Feeds | Direct OPML Download |
+| --- | ---: | --- |
+| ⭐ Top 200 (recommended starter across all 14 topics) | `200` | [Download `tidings-top200.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-top200.opml) |
+| 📚 Complete Collection (full archive to prune as you like) | `718` | [Download `tidings-all.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-all.opml) |
+| 🤖 AI (model releases, research, and engineering) | `99` | [Download `tidings-ai.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-ai.opml) |
+| 🛠️ Engineering & Tech (software, systems, and tools) | `419` | [Download `tidings-engineering.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-engineering.opml) |
+| ✍️ Chinese Independent Blogs (active personal writers) | `349` | [Download `tidings-blogs.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-blogs.opml) |
+| 🏢 Company Engineering Blogs & 📰 Tech Media | `40` / `10` | [Company Tech](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-company-tech.opml) · [Tech Media](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-tech-media.opml) |
+| 👥 Communities (Hacker News, Reddit, V2EX, LINUX DO) | `14` | [Download `tidings-communities.opml`](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-communities.opml) |
+| 🎧 Podcasts & 🎬 Videos | `73` / `93` | [Podcasts](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-podcasts.opml) · [Videos](https://github.com/fuxiaoai/tidings-rss/releases/latest/download/tidings-videos.opml) |
 
-## Ten minutes before work. What’s worth reading?
+- 👉 **[Browse all 718 feeds and 14 categories on Tidings RSS](https://github.com/fuxiaoai/tidings-rss)** — Inspect individual sources, browse every topic bundle (security, weeklies, research, news, WeChat feeds, etc.), and view validation reports
+- 👉 **[Beginner's Guide to RSS](https://github.com/fuxiaoai/tidings-rss/blob/main/RSS-GUIDE.md)** — New to RSS? A short, practical intro to feeds and OPML
+- 👉 **[Suggest a Feed to Tidings RSS](https://github.com/fuxiaoai/tidings-rss/blob/main/CONTRIBUTING.md)** — Share your favorite blogs, podcasts, or channels with the community
 
-A dozen outlets covered the same announcement overnight. **Radar** brings the coverage together so you can see what happened, then follow the links to compare different takes. Choose topics to follow and decide how detailed your daily brief should be.
+---
 
-Found an interesting benchmark halfway down a review? Select a passage and ask, “Under what conditions did they get that result?” Keep the article in view while you check the answer.
+## AI-Native Reading Workflow
 
-| See today’s topics | Ask a question in context |
-| --- | --- |
-| [![Tidings Radar groups unread stories by topic and links back to the reporting](docs/screenshots/ai-radar-en.webp)](docs/screenshots/ai-radar-en.webp) | [![Question and answer alongside the original article](docs/screenshots/ask-article-en.webp)](docs/screenshots/ask-article-en.webp) |
+### 1. Daily AI Radar
 
-## Read the original, even in another language
+When unread posts pile up overnight, **AI Radar** groups overlapping coverage by topic, surfaces what actually moved forward, and links every point straight back to the original articles. Customize your focus topics, tone, and briefing depth anytime.
 
-Press `T` for a paragraph-by-paragraph translation. Check a phrase, figure or quote against the original without switching tabs. Press `Cmd/Ctrl + Enter` to give a long read the whole window.
+### 2. Article Summary & Ask in Context
+
+Get the key takeaways of a long read in seconds before deciding how deep to dive. Have a question about a benchmark or claim halfway down? Select the passage or open the side chat to ask AI with the full article right in view.
+
+| AI summary at the top of an article | Ask follow-up questions in context |
+| :---: | :---: |
+| [![Summary above the article](docs/screenshots/ai-summary-en.webp)](docs/screenshots/ai-summary-en.webp) | [![Question and answer alongside the original article](docs/screenshots/ask-article-en.webp)](docs/screenshots/ask-article-en.webp) |
+
+### 3. Paragraph-by-Paragraph Bilingual Translation
+
+Press `T` to read foreign-language blogs, papers, or announcements with source and translation interleaved paragraph by paragraph. Press `Cmd/Ctrl + Enter` to hide the sidebars and focus on a single long read.
 
 [![Original and translated paragraphs in Tidings](docs/screenshots/bilingual-en.webp)](docs/screenshots/bilingual-en.webp)
 
-> **AI is optional.** Add your provider in Settings → AI Provider, then assign models under AI. Once authorized, relevant content goes to the service you choose. It may charge for usage. For manual briefs only, turn off **Generate daily** before granting access. Reading, notes and exports work without AI.
+> **Bring your own AI, keep your privacy**: AI is completely optional. Tidings ships with presets for 20+ providers (OpenAI, Anthropic, Gemini, DeepSeek, Alibaba Bailian, Moonshot, SiliconFlow, OpenRouter, etc.) plus generic OpenAI/Anthropic-compatible endpoints and local runtimes like **Ollama** and **LM Studio**. Once configured in **Settings → AI Provider** and authorized, requests go directly from your device to your chosen service with no Tidings proxy in between. Turn off **Generate daily** if you prefer manual briefs only. Subscribing, reading, highlighting, and exporting work 100% without AI.
 
-## Find the thought you had last week
+---
 
-You remember a line but can’t recall the headline. Open **Notes**, find the passage you marked and jump back to the paragraph around it. Add your own thoughts as you read, then export the collection as Markdown.
+## Multi-Format Reading & Knowledge Capture
 
-| Select a passage to highlight it | Revisit a note in context |
+### Highlights, Notes & Obsidian Integration
+
+Select any passage to highlight it in five soft colors, jot down a note, or ask AI about that excerpt. Review everything in the **Notes** view and jump right back to the original paragraph. Export individual articles or your full notes library as Markdown or PDF, or save directly into your **Obsidian** vault under **Settings → Integrations**.
+
+| Highlight, annotate, or ask AI | Jump from Notes back to the original context |
+| :---: | :---: |
+| [![Highlight toolbar](docs/screenshots/reading-highlights.webp)](docs/screenshots/reading-highlights.webp) | [![Notes beside the original passage](docs/screenshots/reading-notes.webp)](docs/screenshots/reading-notes.webp) |
+
+### Built-In Podcast Player
+
+Listen to audio feeds directly inside Tidings with playback speed control, episode downloads, and 15-second skip buttons. Switch over to read an article and the sidebar mini player keeps going without interrupting your episode.
+
+[![Podcast controls and sidebar mini player](docs/screenshots/podcast-player.webp)](docs/screenshots/podcast-player.webp)
+
+### Video Cards & Image Masonry
+
+Video feeds like YouTube and Bilibili appear as browsable thumbnail cards, while photography and visual feeds render as clean masonry grids.
+
+| Video feeds as browsable cards | Image feeds as a masonry grid |
+| :---: | :---: |
+| [![Video cards](docs/screenshots/videos-feed-en.webp)](docs/screenshots/videos-feed-en.webp) | [![Photo masonry feed](docs/screenshots/images-feed-en.webp)](docs/screenshots/images-feed-en.webp) |
+
+### Forum Threads & Replies
+
+For supported communities such as V2EX and LINUX DO, Tidings fetches and displays numbered replies right beneath the original post. Whenever a site restricts full text or embedded playback, press `B` to open the source page in your browser.
+
+[![Forum thread and replies](docs/screenshots/forum-en.webp)](docs/screenshots/forum-en.webp)
+
+---
+
+## Install, Local Data & Shortcuts
+
+### Installation
+
+- **macOS (12 or later)**: Open **Apple menu → About This Mac**. Download [Apple Silicon (arm64)](https://tidings.info/download/macos?arch=arm64) for M-series chips or [Intel (x64)](https://tidings.info/download/macos?arch=x64) for Intel processors. Unzip the archive and drag `Tidings.app` into **Applications**.
+  - **Code signing note**: Open-source macOS archives are ad-hoc signed and not notarized by Apple, so macOS Gatekeeper may block first launch. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
+- **Windows**: Run or build from source using the steps below. Keep the generated `Tidings` folder intact and launch `Tidings.exe`.
+
+### Local Storage, Sync & Network Transparency
+
+- **Default library location**:
+  - macOS: `~/Library/Application Support/TidingsReader`
+  - Windows: `%APPDATA%\TidingsReader`
+- **Migration & backups**: Back up your existing library before upgrading from earlier editions. OPML transfers subscriptions only (highlights and read state are stored separately). Treat exported OPML and config packages as private—they may include personal feed URLs, local paths, or optional credentials.
+- **Cross-device sync**: Connect your own **FreshRSS** server in **Settings → Sync accounts** for two-way sync of subscriptions, categories, read state, and starred articles.
+- **Network behavior**: Starter feeds are added only when you explicitly import them. Refreshing, full-text fetching, and media loading contact the relevant sites directly. If adding an `rsshub.app` feed fails, Tidings may fall back to public mirrors—use a trusted private instance for private feeds.
+
+### Keyboard Shortcuts (Customizable in Settings → Shortcuts)
+
+| Shortcut | Action | Shortcut | Action |
+| --- | --- | --- | --- |
+| `J` / `↓` · `K` / `↑` | Next / previous item | `T` | Toggle AI bilingual translation |
+| `M` | Toggle read / unread | `Cmd/Ctrl + Enter` | Immersive full-window reading |
+| `Cmd/Ctrl + D` | Save / unsave article | `Cmd/Ctrl + G` | Global search (feeds & articles) |
+| `B` | Open original in browser | `Cmd/Ctrl + J` | Jump to article's feed |
+| `Cmd/Ctrl + R` | Refresh current view | `Cmd/Ctrl + ,` | Open settings |
+
+---
+
+## Run and Build from Source
+
+### 1. Prerequisites
+
+- **Node.js 24+** (includes npm)
+- **macOS packaging**: Xcode Command Line Tools (`xcode-select --install`)
+
+### 2. Clone and Launch with an Isolated Dev Library
+
+Use `TIDINGS_DATA_DIR` to launch with a fresh temporary library so your everyday subscriptions remain untouched:
+
+```bash
+git clone https://github.com/fuxiaoai/tidings.git
+cd tidings
+npm ci
+
+# macOS: launch with an isolated temporary library
+TIDINGS_DATA_DIR="$(mktemp -d)" npm start
+
+# Or launch with your default library
+npm start
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/fuxiaoai/tidings.git
+cd tidings
+npm.cmd ci
+
+# Launch with an isolated temporary library
+$env:TIDINGS_DATA_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+npm.cmd start
+```
+
+### 3. Build Desktop Packages
+
+Builds are written into a fresh `dist/reader-XXXXXX/` directory and the output paths are printed on completion:
+
+| Platform & Target | Command | Output |
+| --- | --- | --- |
+| macOS (Apple Silicon) | `npm run build:mac:arm64` | `Tidings-<version>-macOS-Apple-Silicon-arm64.zip` |
+| macOS (Intel) | `npm run build:mac:x64` | `Tidings-<version>-macOS-Intel-x64.zip` |
+| macOS (both architectures) | `npm run build` | Both separate ZIP archives in one directory |
+| Windows (host architecture) | `npm run build` | Complete `Tidings` folder containing `Tidings.exe` |
+
+For troubleshooting, dual-package verification (`tests/mac-packages.js`), and full verification steps, see **[BUILDING.md](BUILDING.md#english)**.
+
+---
+
+## Secondary Development and Architecture
+
+Tidings is written in plain **Electron + JavaScript** with no heavy bundler stack, making it straightforward to fork, customize, or extend for your own workflow.
+
+### Directory Layout
+
+```text
+tidings/
+├── main.js               # Electron main entry, lifecycle, and window management
+├── preload.js            # Sandboxed preload bridge exposing narrow IPC APIs
+├── src/
+│   ├── main/             # Core services: feed parsing, refresh scheduler, store, FreshRSS, AI, Radar, notes, media proxy
+│   └── shared/           # Shared utilities: shortcuts, highlight anchors, AI endpoint policy, types
+├── renderer/             # UI layer: index.html, style.css, app.js, notes.js, i18n.js, provider-catalog.js
+├── build.js              # Cross-platform packager (copies exact runtime files from build-files.txt)
+├── build-files.txt       # Runtime file allowlist (update when adding new runtime assets/modules)
+└── tests/                # Unit, smoke, subscription-scale, Playwright E2E, and performance suites
+```
+
+### Where to Start Editing
+
+| Area | Entry Files |
 | --- | --- |
-| [![Highlight toolbar, Chinese interface](docs/screenshots/reading-highlights.webp)](docs/screenshots/reading-highlights.webp) | [![Notes beside the original passage, Chinese interface](docs/screenshots/reading-notes.webp)](docs/screenshots/reading-notes.webp) |
+| Layout, theme & localization | `renderer/index.html`, `renderer/style.css`, `renderer/app.js`, `renderer/i18n.js` |
+| Feed parsing, refresh & forum adapters | `src/main/feed-service.js`, `src/main/feed-refresh-scheduler.js`, `src/main/forum-comments.js` |
+| Local store, OPML & FreshRSS sync | `src/main/store.js`, `src/main/opml.js`, `src/main/freshrss-client.js` |
+| Highlights, notes & Obsidian export | `renderer/notes.js`, `src/shared/note-anchor.js`, `src/main/note-store.js` |
+| AI providers, consent & Radar | `renderer/provider-catalog.js`, `src/main/ai-service.js`, `src/main/brief-service.js` |
+| Default shortcuts | `src/shared/shortcut-utils.js` |
+| System capabilities & IPC | `main.js`, `src/main/ipc.js`, `preload.js` |
 
-Use **Obsidian**? Enable it under Settings → Integrations and select your vault to save an article with its source link. You can also export individual articles as Markdown or PDF.
+> **Packaging reminder**: Whenever you add new runtime modules or static assets, register their relative paths in [`build-files.txt`](build-files.txt) and verify with `npm run build`.
 
-## Listen while you browse
+### Test Suites
 
-Start a podcast and switch to an article. The mini player stays in the sidebar. Skip back 15 seconds to catch a name or return to the show notes to follow a link.
+```bash
+npm run test:unit           # Unit tests (store, parsing, network policy, shortcuts, security)
+npm run test:smoke          # Local subscription import & refresh smoke test
+npm run test:subscriptions  # 149 / 150 / 151 / 200 / 2,000-feed scale & OPML round-trip tests
+npm run test:e2e            # Playwright real Electron window end-to-end tests
+npm run test:perf           # Scrolling, article switching, and search performance checks
+```
 
-[![Podcast controls and sidebar player, Chinese interface](docs/screenshots/podcast-player.webp)](docs/screenshots/podcast-player.webp)
+See **[CONTRIBUTING.md](CONTRIBUTING.md#english)** for a guided first edit, testing matrix, and pull request checklist. Issues and PRs are welcome on [GitHub Issues](https://github.com/fuxiaoai/tidings/issues).
 
-| Pick a video by its thumbnail | Browse a gallery of photo updates |
+---
+
+## License and Redistribution
+
+- **License**: Starting with version 2.0, Tidings is licensed under the **[Apache License 2.0](LICENSE)**—**free and open source forever, permitting personal and commercial use, modification, and redistribution**.
+- **Redistribution requirements**:
+  1. Include a copy of the [LICENSE](LICENSE) when distributing original or derivative works;
+  2. Retain applicable copyright and attribution notices in [NOTICE](NOTICE);
+  3. Clearly indicate changes in any modified files;
+  4. Preserve third-party dependency and icon notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Earlier versions**: Version `v1.1.25` remains under its original release license.
+- **Content & AI disclaimer**: Copyright of articles, images, videos, and podcasts belongs to their original authors and publishers. AI features connect to your own chosen provider, which may charge separately under its own terms.
+
+---
+
+## Homepage and Friends
+
+Tidings is built and maintained by **Fuxiao (拂晓 / [@fuxiaoai](https://github.com/fuxiaoai))**. For feedback, support, or inquiries, open a [GitHub Issue](https://github.com/fuxiaoai/tidings/issues) or email [fxapps@163.com](mailto:fxapps@163.com).
+
+| Project / Site | Description |
 | --- | --- |
-| [![Video cards](docs/screenshots/videos-feed-en.webp)](docs/screenshots/videos-feed-en.webp) | [![Photo feed](docs/screenshots/images-feed-en.webp)](docs/screenshots/images-feed-en.webp) |
-
-<details>
-<summary><strong>Read the replies, too</strong></summary>
-
-Supported forums show replies under the original post. Press `B` to open the original site when full text or embedded playback is unavailable.
-
-![Forum thread and replies](docs/screenshots/forum-en.webp)
-
-</details>
-
-## Install and use Tidings
-
-- **Mac** Open Apple menu → About This Mac. Choose [Apple Silicon](https://tidings.info/download/macos?arch=arm64) for M-series chips or [Intel](https://tidings.info/download/macos?arch=x64) for Intel processors. Requires macOS 12 or later. Unzip one archive and drag Tidings.app into Applications. The builds are not notarized by Apple, so macOS may block them. Check the [release and SHA-256 digests](https://github.com/fuxiaoai/tidings/releases/latest) or [build from source](BUILDING.md#english).
-- **Windows** Follow the [source and build guide](BUILDING.md#english). Keep the generated Tidings folder together and run `Tidings.exe`.
-- **Migration and sync** Back up your library first. OPML transfers subscriptions only. Notes and read status stay behind. Connect your own FreshRSS server in Settings → Sync accounts if you want to sync. Importing into FreshRSS writes to that server.
-- **Shortcuts** Use `J` / `K` to navigate, `M` to toggle read status, `Cmd/Ctrl + G` to search and `B` to open the original.
-
-<details>
-<summary><strong>Where does my data go?</strong></summary>
-
-Your library lives in `~/Library/Application Support/TidingsReader` on macOS or `%APPDATA%\TidingsReader` on Windows. Keep OPML and configuration exports private. They may contain personal feed URLs, local paths and optional credentials.
-
-The starter feeds are added only when you choose to import them. Refreshing, fetching full text and loading media contact the relevant sites. Adding a failing `rsshub.app` feed may send its route and query to public mirrors. Use a trusted private instance for private content.
-
-</details>
-
-## Get involved
-
-[Build](BUILDING.md#english) · [Contribute](CONTRIBUTING.md#english) · [Report an issue](https://github.com/fuxiaoai/tidings/issues) · [Suggest a feed](https://github.com/fuxiaoai/tidings-rss/blob/main/CONTRIBUTING.md)
-
-Tidings 2.0 is maintained by **fuxiaoai** under the [Apache License 2.0](LICENSE). Commercial use is permitted. Include the license when redistributing, retain applicable attribution notices and mark modified files. See [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). Contact [fxapps@163.com](mailto:fxapps@163.com).
-
-## Friends
-
-[FuXiao Apps · Personal site](https://fxapp.cc/) · [DirDeck · File mind maps](https://dirdeck.com/)
+| **[Tidings Website](https://tidings.info/)** | Official homepage, macOS downloads, changelog, and support |
+| **[Tidings RSS](https://github.com/fuxiaoai/tidings-rss)** | Companion open-source curated RSS catalog: 718 actively validated feeds, Top 200, and 14+ topic OPML packs (CC0-1.0) |
+| **[Fuxiao Personal Site](https://fxapp.cc/)** | Personal site of Fuxiao (拂晓)—independent macOS / iOS apps and AI engineering notes |
+| **[DirDeck](https://dirdeck.com/)** | A better macOS file manager: browser-style tabs, dual-pane workspace, archive preview without extraction, fast local search, and batch tools |
+| **[Better WebIM](https://github.com/fuxiaoai/better-webim)** | Open-source Chrome extension enhancing Xiaohongshu & Bilibili web direct messages (paste images, preview before sending, MIT) |
