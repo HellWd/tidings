@@ -27,7 +27,7 @@
   </p>
 </div>
 
-[![Tidings Daily AI Radar and three-pane desktop reader](docs/screenshots/ai-radar-en.webp)](docs/screenshots/ai-radar-en.webp)
+[![Tidings AI article summary and three-pane reading workspace](docs/screenshots/ai-summary-en.webp)](docs/screenshots/ai-summary-en.webp)
 
 ## Why Tidings?
 
@@ -91,9 +91,9 @@ When unread posts pile up overnight, **AI Radar** groups overlapping coverage by
 
 Get the key takeaways of a long read in seconds before deciding how deep to dive. Have a question about a benchmark or claim halfway down? Select the passage or open the side chat to ask AI with the full article right in view.
 
-| AI summary at the top of an article | Ask follow-up questions in context |
+| Daily AI Radar (topic clusters with citations) | Ask follow-up questions in context |
 | :---: | :---: |
-| [![Summary above the article](docs/screenshots/ai-summary-en.webp)](docs/screenshots/ai-summary-en.webp) | [![Question and answer alongside the original article](docs/screenshots/ask-article-en.webp)](docs/screenshots/ask-article-en.webp) |
+| [![Tidings Daily AI Radar](docs/screenshots/ai-radar-en.webp)](docs/screenshots/ai-radar-en.webp) | [![Question and answer alongside the original article](docs/screenshots/ask-article-en.webp)](docs/screenshots/ask-article-en.webp) |
 
 ### 3. Paragraph-by-Paragraph Bilingual Translation
 

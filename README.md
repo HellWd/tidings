@@ -27,7 +27,7 @@
   </p>
 </div>
 
-[![Tidings 每日信息雷达与三栏阅读界面](docs/screenshots/ai-radar-zh.webp)](docs/screenshots/ai-radar-zh.webp)
+[![Tidings 文章 AI 总结与三栏阅读界面](docs/screenshots/ai-summary-zh.webp)](docs/screenshots/ai-summary-zh.webp)
 
 ## 为什么做 Tidings？
 
@@ -93,9 +93,9 @@ Tidings 不把 AI 做成脱离正文的聊天玩具，而是让它贴着你读�
 
 打开长文，顶部几秒生成要点总结，先判断值不值得深读；看到某个数据或结论有疑问，直接划选段落或在侧边栏向 AI 追问，回答紧扣当前文章上下文，随时对照原文核验。
 
-| 文章顶部 AI 总结 | 带着原文上下文继续追问 |
+| 每日信息雷达（话题聚类与原文引用） | 带着原文上下文继续追问 |
 | :---: | :---: |
-| [![文章顶部的 AI 总结](docs/screenshots/ai-summary-zh.webp)](docs/screenshots/ai-summary-zh.webp) | [![在文章旁边展开问答窗口](docs/screenshots/ask-article-zh.webp)](docs/screenshots/ask-article-zh.webp) |
+| [![Tidings 每日信息雷达](docs/screenshots/ai-radar-zh.webp)](docs/screenshots/ai-radar-zh.webp) | [![在文章旁边展开问答窗口](docs/screenshots/ask-article-zh.webp)](docs/screenshots/ask-article-zh.webp) |
 
 ### 3. AI 逐段双语对照翻译
 
