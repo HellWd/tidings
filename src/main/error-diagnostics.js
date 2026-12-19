@@ -76,6 +76,12 @@ function stableErrorCode(error) {
 function createErrorDiagnostic(error, context = {}) {
   const normalized = normalizeError(error);
   const safeUrl = context.url ? sanitizeUrl(context.url) : '';
+  const recentStreams = Array.isArray(context.recentStreams)
+    ? context.recentStreams
+      .slice(-6)
+      .map((item) => sanitizeDiagnosticText(item, { maxLines: 1, maxBytes: 240 }))
+      .filter(Boolean)
+    : [];
   return {
     at: context.now || new Date().toISOString(),
     phase: sanitizeDiagnosticText(context.phase || 'unknown', { maxLines: 1, maxBytes: 120 }),
@@ -87,7 +93,8 @@ function createErrorDiagnostic(error, context = {}) {
     errno: sanitizeDiagnosticText(normalized.errno ?? '', { maxLines: 1, maxBytes: 80 }),
     syscall: sanitizeDiagnosticText(normalized.syscall || '', { maxLines: 1, maxBytes: 80 }),
     message: sanitizeDiagnosticText(normalized.message || 'Unknown error', { maxLines: 8, maxBytes: 1600 }),
-    stack: sanitizeDiagnosticText(normalized.stack || '', { maxLines: 24, maxBytes: 4600 }),
+    stack: sanitizeDiagnosticText(normalized.stack || '', { maxLines: 20, maxBytes: 4200 }),
+    recentStreams,
     appVersion: sanitizeDiagnosticText(context.appVersion || '', { maxLines: 1, maxBytes: 80 }),
     electron: sanitizeDiagnosticText(context.electron ?? process.versions?.electron ?? '', { maxLines: 1, maxBytes: 80 }),
     node: sanitizeDiagnosticText(context.node ?? process.versions?.node ?? '', { maxLines: 1, maxBytes: 80 }),
@@ -112,7 +119,10 @@ function formatErrorDiagnostic(diagnostic = {}) {
     diagnostic.errno !== '' && diagnostic.errno !== undefined ? `Errno: ${diagnostic.errno}` : '',
     diagnostic.syscall ? `Syscall: ${diagnostic.syscall}` : '',
     `Message: ${diagnostic.message || 'Unknown error'}`,
-    diagnostic.stack ? `Stack:\n${diagnostic.stack}` : ''
+    diagnostic.stack ? `Stack:\n${diagnostic.stack}` : '',
+    Array.isArray(diagnostic.recentStreams) && diagnostic.recentStreams.length
+      ? `Recent streams:\n${diagnostic.recentStreams.join('\n')}`
+      : ''
   ].filter(Boolean);
   return sanitizeDiagnosticText(rows.join('\n'), { maxLines: MAX_DIAGNOSTIC_LINES, maxBytes: MAX_DIAGNOSTIC_BYTES });
 }

@@ -19,6 +19,12 @@ const {
   installElectronResponseHeaderGuard,
   isRecoverableElectronFetchHeaderError
 } = require('./src/main/electron-response-headers');
+const {
+  installReadableToWebGuard,
+  observeElectronFetchResponse,
+  responseStreamTracker
+} = require('./src/main/response-stream-guard');
+installReadableToWebGuard();
 const { configureProviderFetch } = require('./src/main/ai-service');
 const { createFatalErrorHandler } = require('./src/main/fatal-error-handler');
 const { closeFeedParserPool } = require('./src/main/feed-parser-pool');
@@ -64,6 +70,7 @@ const handleFatalError = createFatalErrorHandler({
   dataDir,
   getLocale: () => service?.data?.settings?.general?.language || (app.getLocale?.() === 'zh-CN' ? 'zh-CN' : 'en-US'),
   getAppVersion: () => app.getVersion(),
+  getRecentStreams: () => responseStreamTracker.formatRecent(),
   beforeExit: (options) => prepareShutdownForExit(options),
   logger: { error: (message) => logService.append('error', message) }
 });
@@ -359,7 +366,7 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
     ...options,
     credentials: 'omit',
     cache: 'no-store'
-  });
+  }).then(observeElectronFetchResponse);
   const systemProxyTransport = {
     resolveProxy: (url) => proxySession.resolveProxy(url),
     fetch: outboundFetch

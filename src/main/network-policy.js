@@ -6,6 +6,7 @@ const net = require('node:net');
 const tls = require('node:tls');
 const { Transform } = require('node:stream');
 const zlib = require('node:zlib');
+const { cancelWebReaderSafely, cancelWebStreamSafely } = require('./response-stream-guard');
 
 const POLICY_MODES = Object.freeze({
   EXPLICIT_FEED_ROOT: 'explicit-feed-root',
@@ -325,7 +326,7 @@ function discardResponseBody(response) {
     body.destroy();
     return;
   }
-  if (typeof body.cancel === 'function') Promise.resolve(body.cancel()).catch(() => {});
+  if (typeof body.cancel === 'function') void cancelWebStreamSafely(body);
 }
 
 function responseWithNetwork(response, fallbackUrl, network) {
@@ -370,7 +371,8 @@ function nativeRequest(target, headers, signal, addresses, requestOptions = {}) 
         status: body.statusCode || 0,
         url: target.toString(),
         headers: responseHeaders(body.headers),
-        body
+        body,
+        transport: 'node-http'
       });
     });
     request.on('error', reject);
@@ -468,7 +470,8 @@ function nativeHttp2Request(target, headers, signal, addresses, requestOptions =
           status,
           url: target.toString(),
           headers: responseHeaders(normalizedHeaders),
-          body: stream
+          body: stream,
+          transport: 'node-http2'
         });
       });
       stream.end(requestOptions.body);
@@ -548,17 +551,21 @@ async function systemProxyRequest(target, headers, signal, transport, requestOpt
 }
 
 async function fetchOne(target, requestOptions, inspected) {
-  if (requestOptions.fetchImpl) return requestOptions.fetchImpl(target.toString(), {
-    method: requestOptions.method,
-    headers: requestOptions.headers,
-    body: requestOptions.body,
-    redirect: 'manual',
-    signal: requestOptions.signal
-  });
+  if (requestOptions.fetchImpl) {
+    inspected.transport = 'injected';
+    return requestOptions.fetchImpl(target.toString(), {
+      method: requestOptions.method,
+      headers: requestOptions.headers,
+      body: requestOptions.body,
+      redirect: 'manual',
+      signal: requestOptions.signal
+    });
+  }
   const systemProxyTransport = requestOptions.systemProxyTransport || defaultSystemProxyTransport;
   if (systemProxyTransport) {
     const rules = await resolveSystemProxy(target, requestOptions.signal, systemProxyTransport);
     if (proxyRulesUseConfiguredProxy(rules)) {
+      inspected.transport = 'electron-proxy';
       return systemProxyRequest(target, requestOptions.headers, requestOptions.signal, systemProxyTransport, requestOptions);
     }
     // A validated Fake-IP is a TUN routing token rather than the origin's real
@@ -567,6 +574,7 @@ async function fetchOne(target, requestOptions, inspected) {
     // Real public addresses remain pinned in nativeRequest; a DNS failure has no
     // validated address and must still fail closed.
     if (inspected.hasBenchmarkAddress) {
+      inspected.transport = 'electron-fakeip';
       return systemProxyRequest(target, requestOptions.headers, requestOptions.signal, systemProxyTransport, requestOptions);
     }
     if (inspected.proxyDnsOnly) {
@@ -575,14 +583,17 @@ async function fetchOne(target, requestOptions, inspected) {
   }
   // Existing unit fixtures replace global.fetch after this module is loaded. Production uses
   // the pinned native transport so DNS validation and the socket destination cannot diverge.
-  if (!defaultSystemProxyTransport && global.fetch && global.fetch !== ORIGINAL_GLOBAL_FETCH) return global.fetch(target.toString(), {
-    method: requestOptions.method,
-    headers: requestOptions.headers,
-    body: requestOptions.body,
-    redirect: 'manual',
-    signal: requestOptions.signal
-  });
-  return nativeRequestWithHttp2Fallback(
+  if (!defaultSystemProxyTransport && global.fetch && global.fetch !== ORIGINAL_GLOBAL_FETCH) {
+    inspected.transport = 'global-fetch';
+    return global.fetch(target.toString(), {
+      method: requestOptions.method,
+      headers: requestOptions.headers,
+      body: requestOptions.body,
+      redirect: 'manual',
+      signal: requestOptions.signal
+    });
+  }
+  const response = await nativeRequestWithHttp2Fallback(
     target,
     requestOptions.headers,
     requestOptions.signal,
@@ -590,6 +601,8 @@ async function fetchOne(target, requestOptions, inspected) {
     {},
     requestOptions
   );
+  inspected.transport = response?.transport || 'node-http';
+  return response;
 }
 
 function stripCrossOriginHeaders(headers = {}) {
@@ -738,18 +751,33 @@ async function readBufferBounded(response, maxBytes, options = {}) {
   }
   const guardedResponse = encodedGuard ? { ...response, body: response.body.pipe(encodedGuard) } : response;
   const body = decodedBody(guardedResponse);
+  let webReader = null;
   try {
-    for await (const chunk of body) {
-      size += chunk.length;
-      if (size > limit) throw policyError('响应内容超过大小限制', 'NETWORK_RESPONSE_TOO_LARGE');
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    if (typeof body?.getReader === 'function') {
+      webReader = body.getReader();
+      while (true) {
+        const { value: chunk, done } = await webReader.read();
+        if (done) break;
+        const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += piece.length;
+        if (size > limit) throw policyError('响应内容超过大小限制', 'NETWORK_RESPONSE_TOO_LARGE');
+        chunks.push(piece);
+      }
+    } else {
+      for await (const chunk of body) {
+        const piece = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += piece.length;
+        if (size > limit) throw policyError('响应内容超过大小限制', 'NETWORK_RESPONSE_TOO_LARGE');
+        chunks.push(piece);
+      }
     }
     const streamError = responseStreamError(response.body) || responseStreamError(body);
     if (streamError) throw streamError;
   } catch (error) {
-    body.destroy?.();
+    if (webReader) await cancelWebReaderSafely(webReader, error?.message || 'Read aborted', body);
+    else body.destroy?.();
     encodedGuard?.destroy?.();
-    response.body?.destroy?.();
+    if (!webReader) response.body?.destroy?.();
     throw error;
   }
   return Buffer.concat(chunks, size);

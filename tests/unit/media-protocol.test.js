@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { Readable } = require('node:stream');
+const { responseStreamTracker } = require('../../src/main/response-stream-guard');
 const {
   MAX_ACTIVE_MEDIA_STREAMS,
   MAX_ACTIVE_IMAGE_STREAMS,
@@ -1988,4 +1990,114 @@ test('clear protocol image cache evicts cached responses and cancels queued and 
 
   const refreshed = await handler(new Request(imageProxyUrl('entry-1', cachedSource)));
   assert.deepEqual(Buffer.from(await refreshed.arrayBuffer()), pngFixture({ width: 2, height: 1 }));
+});
+
+test('image dimension guard accepts valid PNG, JPEG and WebP when first chunk exceeds maxHeaderBytes', () => {
+  const padding = Buffer.alloc(MAX_IMAGE_HEADER_BYTES + 64 * 1024, 0x55);
+  const largePng = Buffer.concat([pngFixture({ width: 512, height: 512 }), padding]);
+  const largeJpeg = Buffer.concat([jpegFixture({ width: 512, height: 512 }), padding]);
+  const largeWebp = Buffer.concat([webpFixture({ width: 512, height: 512 }), padding]);
+
+  for (const [mime, payload] of [
+    ['image/png', largePng],
+    ['image/jpeg', largeJpeg],
+    ['image/webp', largeWebp]
+  ]) {
+    const guard = imageDimensionGuard(mime);
+    assert.doesNotThrow(() => guard(payload), mime);
+    assert.doesNotThrow(() => guard.finish(), mime);
+  }
+
+  const oversizedPng = Buffer.concat([pngFixture({ width: MAX_IMAGE_DIMENSION + 1, height: 1 }), padding]);
+  assert.throws(
+    () => imageDimensionGuard('image/png')?.(oversizedPng),
+    /pixel limit/
+  );
+
+  // A JPEG whose SOF marker lies past maxHeaderBytes must still be rejected with 415.
+  const exifPayload = Buffer.alloc(60, 0x00);
+  const app1 = Buffer.alloc(4 + exifPayload.length);
+  app1[0] = 0xff;
+  app1[1] = 0xe1;
+  app1.writeUInt16BE(exifPayload.length + 2, 2);
+  exifPayload.copy(app1, 4);
+  const delayedJpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app1, app1, jpegFixture({ width: 64, height: 64 }).subarray(2)]);
+  assert.throws(
+    () => imageDimensionGuard('image/jpeg', { maxHeaderBytes: 64 })?.(delayedJpeg),
+    /dimensions could not be validated/
+  );
+  assert.throws(
+    () => inspectImageFixture('image/jpeg', delayedJpeg, { maxHeaderBytes: 64 }, 16),
+    /dimensions could not be validated/
+  );
+});
+
+test('streams a valid >256 KiB single-chunk PNG byte-for-byte and cancels buffered Node streams without uncaught errors', async () => {
+  responseStreamTracker.clear();
+  const largePng = Buffer.concat([
+    pngFixture({ width: 512, height: 512 }),
+    Buffer.alloc(MAX_IMAGE_HEADER_BYTES + 128 * 1024, 0x2a)
+  ]);
+  const uncaught = [];
+  const onUncaught = (error) => uncaught.push(error);
+  process.on('uncaughtException', onUncaught);
+
+  let handler = null;
+  let requestIndex = 0;
+  registerMediaProtocol({ handle: (_scheme, callback) => { handler = callback; } }, service, {
+    childPolicyForRoot: async () => ({ mode: 'derived-public' }),
+    fetchWithPolicy: async () => {
+      requestIndex += 1;
+      if (requestIndex === 1) {
+        const readable = new Readable({ read() {} });
+        readable.push(largePng);
+        readable.push(null);
+        return {
+          status: 200,
+          headers: new Headers({ 'content-type': 'image/png', 'cache-control': 'no-store' }),
+          body: readable,
+          network: { transport: 'node-http' }
+        };
+      }
+      const oversized = new Readable({ read() {} });
+      oversized.push(pngFixture({ width: 2048, height: 2048 }));
+      for (let i = 0; i < 6; i += 1) oversized.push(Buffer.alloc(2 * 1024 * 1024, i + 1));
+      oversized.push(null);
+      return {
+        status: 200,
+        headers: new Headers({ 'content-type': 'image/png', 'cache-control': 'no-store' }),
+        body: oversized,
+        network: { transport: 'node-http' }
+      };
+    }
+  });
+
+  try {
+    const okResponse = await handler(new Request(imageProxyUrlWithGeneration(
+      'entry-1',
+      'https://cdn.example.com/server-image.png',
+      'scope:1',
+      'scope'
+    )));
+    assert.equal(okResponse.status, 200);
+    const okBytes = Buffer.from(await okResponse.arrayBuffer());
+    assert.equal(okBytes.equals(largePng), true);
+
+    const oversizedResponse = await handler(new Request(imageProxyUrlWithGeneration(
+      'entry-1',
+      'https://cdn.example.com/server-image.png',
+      'article:1',
+      'article'
+    )));
+    await assert.rejects(oversizedResponse.arrayBuffer(), /size limit/);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    assert.deepEqual(uncaught, []);
+    const recent = responseStreamTracker.formatRecent({ limit: 4 });
+    assert.ok(recent.some((line) => /kind=image:scope transport=node-http state=completed/.test(line)));
+    assert.ok(recent.some((line) => /kind=image:article transport=node-http state=errored/.test(line)));
+    assert.equal(recent.some((line) => line.includes('cdn.example.com')), false);
+  } finally {
+    process.removeListener('uncaughtException', onUncaught);
+  }
 });

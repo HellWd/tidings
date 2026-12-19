@@ -23,6 +23,7 @@ function createFatalErrorHandler(options = {}) {
   const dataDir = options.dataDir || process.cwd();
   const getLocale = options.getLocale || (() => 'en-US');
   const getAppVersion = options.getAppVersion || (() => '');
+  const getRecentStreams = typeof options.getRecentStreams === 'function' ? options.getRecentStreams : null;
   const beforeExit = typeof options.beforeExit === 'function' ? options.beforeExit : null;
   const logger = options.logger || console;
   let handlingPromise = null;
@@ -40,9 +41,15 @@ function createFatalErrorHandler(options = {}) {
   return function handleFatalError(error, phase = 'main-process') {
     if (handlingPromise) return handlingPromise;
     handlingPromise = (async () => {
+      let recentStreams = [];
+      try {
+        const snapshot = getRecentStreams?.();
+        if (Array.isArray(snapshot)) recentStreams = snapshot;
+      } catch {}
       const report = persistFatalDiagnostic(dataDir, error, {
         phase,
-        appVersion: getAppVersion()
+        appVersion: getAppVersion(),
+        recentStreams
       });
       try { logger.error(report.text); } catch {}
       let durable = await prepareExit({ retry: false });

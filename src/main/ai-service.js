@@ -2,6 +2,11 @@ const { DEFAULT_AI_PROVIDER_ID } = require('./defaults');
 const { isEscapedImagePlaceholder } = require('./feed-service');
 const { assertAiEndpointParametersSafe } = require('./config-package');
 const { classifyAiEndpoint, isLocalAiHostname } = require('../shared/ai-endpoint-policy');
+const {
+  cancelWebReaderSafely,
+  cancelWebStreamSafely,
+  responseStreamTracker
+} = require('./response-stream-guard');
 
 const MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -40,6 +45,10 @@ async function providerJson(response) {
   const tooLarge = () => providerError('AI_PROVIDER_RESPONSE_TOO_LARGE', response?.status);
   try {
     if (response?.body?.getReader) {
+      const trace = responseStreamTracker.begin({
+        kind: 'ai:json',
+        transport: configuredProviderFetch ? 'electron-proxy' : 'fetch'
+      });
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let bytes = 0;
@@ -48,13 +57,17 @@ async function providerJson(response) {
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
-          bytes += value?.byteLength || 0;
+          const chunkBytes = value?.byteLength || 0;
+          bytes += chunkBytes;
+          trace.recordChunk(chunkBytes);
           if (bytes > MAX_AI_RESPONSE_BYTES) throw tooLarge();
           text += decoder.decode(value, { stream: true });
         }
         text += decoder.decode();
+        trace.finish({ state: 'completed' });
       } catch (error) {
-        try { await reader.cancel?.(); } catch {}
+        trace.finish({ state: 'errored', reason: error?.code || error?.message || 'ai-json-error' });
+        await cancelWebReaderSafely(reader, error?.code || error?.message, response.body);
         throw error;
       }
       return JSON.parse(text);
@@ -292,7 +305,7 @@ function requestBody(provider, messages, options) {
 
 async function discardProviderResponse(response) {
   try {
-    if (typeof response?.body?.cancel === 'function') await response.body.cancel();
+    if (typeof response?.body?.cancel === 'function') await cancelWebStreamSafely(response.body, 'Provider redirect discarded');
     else response?.body?.destroy?.();
   } catch {}
 }
@@ -374,6 +387,10 @@ async function streamCompletion(response, messages, options = {}) {
     return result;
   }
 
+  const trace = responseStreamTracker.begin({
+    kind: 'ai:stream',
+    transport: configuredProviderFetch ? 'electron-proxy' : 'fetch'
+  });
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -445,7 +462,9 @@ async function streamCompletion(response, messages, options = {}) {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      receivedBytes += value?.byteLength || 0;
+      const chunkBytes = value?.byteLength || 0;
+      receivedBytes += chunkBytes;
+      trace.recordChunk(chunkBytes);
       if (receivedBytes > MAX_AI_RESPONSE_BYTES) throw providerError('AI_PROVIDER_STREAM_TOO_LARGE', response.status);
       buffer += decoder.decode(value, { stream: true });
       if (Buffer.byteLength(buffer, 'utf8') > MAX_AI_STREAM_LINE_BYTES && !/[\r\n]/.test(buffer)) {
@@ -462,11 +481,13 @@ async function streamCompletion(response, messages, options = {}) {
     if (buffer) handleLine(buffer);
     if (!sawStreamEvent) throw providerError('AI_PROVIDER_INVALID_RESPONSE', response.status);
     flushTokens();
+    trace.finish({ state: 'completed' });
   } catch (error) {
     if (notifyTimer) clearTimeout(notifyTimer);
     notifyTimer = null;
     pendingToken = '';
-    try { await reader.cancel?.(); } catch {}
+    trace.finish({ state: 'errored', reason: error?.code || error?.message || 'ai-stream-error' });
+    await cancelWebReaderSafely(reader, error?.code || error?.message, response.body);
     throw error;
   }
 

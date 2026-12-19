@@ -5,6 +5,12 @@ const {
   normalizeFeedHtml
 } = require('./feed-service');
 const { childPolicyForRoot, fetchWithPolicy, discardResponseBody } = require('./network-policy');
+const {
+  safeReadableToWeb,
+  cancelWebReaderSafely,
+  cancelWebStreamSafely,
+  responseStreamTracker
+} = require('./response-stream-guard');
 
 const MAX_ACTIVE_MEDIA_STREAMS = 6;
 const MAX_ACTIVE_IMAGE_STREAMS = 8;
@@ -837,15 +843,27 @@ function imageDimensionGuard(mime, {
   let inspected = false;
   const guard = (chunk) => {
     if (inspected) return;
-    header = header.length ? Buffer.concat([header, Buffer.from(chunk)]) : Buffer.from(chunk);
-    if (header.length > maxHeaderBytes) {
-      throw mediaError('Upstream image dimensions could not be validated', 415);
+    const raw = Buffer.isBuffer(chunk)
+      ? chunk
+      : chunk instanceof Uint8Array
+        ? Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+        : Buffer.from(chunk || '');
+    if (!raw.length) return;
+    const remaining = maxHeaderBytes - header.length;
+    if (remaining > 0) {
+      const prefix = raw.length > remaining ? raw.subarray(0, remaining) : raw;
+      header = header.length ? Buffer.concat([header, prefix]) : Buffer.from(prefix);
     }
     const dimensions = parser(header);
-    if (!dimensions) return;
-    validateImageDimensions(dimensions.width, dimensions.height, { maxPixels, maxDimension });
-    inspected = true;
-    header = Buffer.alloc(0);
+    if (dimensions) {
+      validateImageDimensions(dimensions.width, dimensions.height, { maxPixels, maxDimension });
+      inspected = true;
+      header = Buffer.alloc(0);
+      return;
+    }
+    if (header.length >= maxHeaderBytes) {
+      throw mediaError('Upstream image dimensions could not be validated', 415);
+    }
   };
   guard.finish = () => {
     if (!inspected) throw mediaError('Upstream image dimensions could not be validated', 415);
@@ -987,7 +1005,8 @@ async function cancelResponseBody(response, timeoutMs = RESPONSE_BODY_CLEANUP_TI
   let cleanup;
   if (typeof body.cancel === 'function') {
     try {
-      cleanup = Promise.resolve(body.cancel()).then(() => true, () => false);
+      cleanup = cancelWebStreamSafely(body, 'Response body canceled', { swallowErrors: false })
+        .then(() => true, () => false);
     } catch {
       return false;
     }
@@ -1048,11 +1067,17 @@ function trackedWebStream(body, {
   maxOutputChunkBytes = 0,
   inspectChunk,
   onChunk,
-  onComplete
+  onComplete,
+  traceKind = '',
+  traceTransport = ''
 } = {}) {
+  const trace = traceKind
+    ? responseStreamTracker.begin({ kind: traceKind, transport: traceTransport || 'unknown' })
+    : null;
   let webBody = body;
-  if (body?.pipe && Readable.toWeb) webBody = Readable.toWeb(body);
+  if (body?.pipe && Readable.toWeb) webBody = safeReadableToWeb(body);
   if (!webBody?.getReader) {
+    trace?.finish({ state: 'errored', reason: 'stream-unavailable' });
     abort?.();
     release?.();
     return null;
@@ -1089,19 +1114,17 @@ function trackedWebStream(body, {
   };
   const finish = () => {
     if (!stop()) return;
+    trace?.finish({ state: 'completed' });
     release?.();
   };
   const cancelUpstream = (reason) => {
     if (cancelStarted) return cancelPromise;
     cancelStarted = true;
+    trace?.finish({ state: 'canceled', reason: reason || abortMessage });
     try {
       abort?.();
     } catch {}
-    try {
-      cancelPromise = Promise.resolve(reader.cancel(reason)).catch(() => {});
-    } catch {
-      cancelPromise = Promise.resolve();
-    }
+    cancelPromise = cancelWebReaderSafely(reader, reason, webBody);
     return cancelPromise;
   };
   const cancelAndFinish = (reason) => {
@@ -1122,6 +1145,10 @@ function trackedWebStream(body, {
   const fail = (error) => {
     if (finished) return;
     const failure = error instanceof Error ? error : mediaError(String(error || abortMessage), 499);
+    trace?.finish({
+      state: failure.status === 499 ? 'canceled' : 'errored',
+      reason: failure.message
+    });
     void cancelAndFinish(failure.message);
     try {
       outputController?.error(failure);
@@ -1173,13 +1200,17 @@ function trackedWebStream(body, {
         if (result.done) {
           inspectChunk?.finish?.();
           onComplete?.(size);
+          trace?.finish({ state: 'completed' });
           if (cancelOnComplete) await cancelAndFinish('Media stream complete');
           else finish();
           controller.close();
           return;
         }
-        size += Number(result.value?.byteLength || result.value?.length || 0);
+        const chunkBytes = Number(result.value?.byteLength || result.value?.length || 0);
+        size += chunkBytes;
+        trace?.recordChunk(chunkBytes);
         if (size > maxBytes) {
+          trace?.finish({ state: 'errored', reason: 'size-limit' });
           void cancelAndFinish('Image exceeds size limit');
           controller.error(mediaError('Upstream image exceeds size limit', 413));
           return;
@@ -1442,7 +1473,9 @@ function registerMediaProtocol(protocolApi, service, options = {}) {
             abort,
             signal: controller.signal,
             abortMessage: 'Image request aborted',
-            timeoutMessage: 'Cached image delivery exceeded total timeout'
+            timeoutMessage: 'Cached image delivery exceeded total timeout',
+            traceKind: `image:${lane}`,
+            traceTransport: 'cache'
           });
           return new Response(body, { status: 200, headers: cached.headers });
         }
@@ -1521,7 +1554,9 @@ function registerMediaProtocol(protocolApi, service, options = {}) {
             cleanupTimeoutMs: responseBodyCleanupTimeoutMs,
             release,
             abort,
-            signal: controller.signal
+            signal: controller.signal,
+            traceKind: `image:svg:${lane}`,
+            traceTransport: response?.network?.transport || 'unknown'
           });
           if (!boundedBody) throw mediaError('Upstream SVG body is unavailable', 502);
           const sourceBody = Buffer.from(await new Response(boundedBody).arrayBuffer());
@@ -1548,7 +1583,9 @@ function registerMediaProtocol(protocolApi, service, options = {}) {
           signal: controller.signal,
           inspectChunk,
           onChunk: cacheable ? (chunk) => chunks.push(Buffer.from(chunk)) : null,
-          onComplete: cacheable ? () => rememberImage(source, Buffer.concat(chunks), headers, maxAgeSeconds * 1000) : null
+          onComplete: cacheable ? () => rememberImage(source, Buffer.concat(chunks), headers, maxAgeSeconds * 1000) : null,
+          traceKind: `image:${lane}`,
+          traceTransport: response?.network?.transport || 'unknown'
         });
         return new Response(body, {
           status: 200,
@@ -1617,7 +1654,9 @@ function registerMediaProtocol(protocolApi, service, options = {}) {
         signal: controller.signal,
         abortMessage: 'Media request aborted',
         idleTimeoutMessage: 'Upstream media stream idle timeout',
-        cancelOnComplete: true
+        cancelOnComplete: true,
+        traceKind: 'media:stream',
+        traceTransport: response?.network?.transport || 'unknown'
       });
       return new Response(stream, {
         status: response.status,
