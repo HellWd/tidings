@@ -1,4 +1,5 @@
 LICENSE
+NOTICE
 THIRD_PARTY_NOTICES.md
 licenses/saxes.txt
 main.js
@@ -44,6 +45,7 @@ src/main/article-extractor-worker.js
 src/main/assets/dock-icon.png
 src/main/assets/dock-unread-dot.png
 src/main/assets/icon.png
+src/main/assets/tidings-top200.opml
 src/main/brief-service.js
 src/main/config-package.js
 src/main/daily-radar-scheduler.js

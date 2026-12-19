@@ -2291,7 +2291,8 @@ test('launches Tidings and renders core reader surfaces', async () => {
   await expect(page.locator('#feedsBody')).not.toContainText('阮一峰的网络日志');
   await expect(page.locator('#feedsBody')).not.toContainText('Hacker News');
   await expect(page.locator('#listBody')).toContainText('从你的订阅开始');
-  await expect(page.locator('.list-empty-onboarding')).toContainText('Tidings 不预置任何订阅源');
+  await expect(page.locator('.list-empty-onboarding')).toContainText('Tidings RSS 精选的 200 个订阅源');
+  await expect(page.locator('#btnStarterFeeds')).toHaveText('一键导入精选 200');
   await expect(page.locator('#btnEmptyAddFeed')).toBeVisible();
   await expect(page.locator('#btnEmptyImportOpml')).toBeVisible();
   await expect.poll(async () => {
@@ -9187,6 +9188,44 @@ test('repairs cached picture alternatives when reopening an article', async () =
     await app.close();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('imports the bundled Top 200 locally on demand and ignores duplicate imports', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tidings-starter-'));
+  const app = await electron.launch({ args: ['.'], env: launchEnv(dataDir) });
+  try {
+    const page = await app.firstWindow();
+    const starter = page.locator('#btnStarterFeeds');
+    await expect(starter).toBeVisible();
+    // Keep the real dialog-free import, persistence and IPC. Avoid contacting publishers in CI.
+    await app.evaluate(({ app }) => {
+      const load = process.getBuiltinModule('module').createRequire(app.getAppPath() + '/main.js');
+      const { TidingsService } = load('./src/main/app-service.js');
+      global.starterRefreshes = [];
+      TidingsService.prototype.refreshAll = async function (options) {
+        global.starterRefreshes.push([options.source, options.feedIds.length]);
+        return [];
+      };
+    });
+    expect(await page.evaluate(async () => (await window.tidings.getSnapshot()).feedsRaw.length)).toBe(0);
+    await starter.click();
+    await expect(starter).toHaveCount(0);
+    const state = await page.evaluate(async () => {
+      const snapshot = await window.tidings.getSnapshot();
+      return {
+        feeds: snapshot.feedsRaw.length,
+        remote: snapshot.feedsRaw.filter(feed => feed.accountId).length,
+        categories: snapshot.categories.length
+      };
+    });
+    expect(state).toEqual({ feeds: 200, remote: 0, categories: 14 });
+    const repeat = await page.evaluate(() => window.tidings.importStarterFeeds());
+    expect(repeat.duplicates).toBe(200);
+    expect(await app.evaluate(() => global.starterRefreshes)).toEqual([['import', 200]]);
+  } finally {
+    await app.close();
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });

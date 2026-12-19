@@ -274,11 +274,17 @@ function registerIpc(service, hooks = {}) {
   handle('removeCategory', (_event, categoryId, options) => service.removeCategory(categoryId, options));
   handle('removeFeed', (_event, feedId) => service.removeFeed(feedId));
   handle('removeFeeds', (_event, feedIds) => service.removeFeeds(feedIds));
+  const reportOpmlProgress = (event) => (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send('tidings:opmlImportProgress', progress);
+  };
+  // Only the bundled collection can be imported this way, always into the local library.
+  handle('importStarterFeeds', (event) => service.importOpmlAndRefresh(
+    path.join(__dirname, 'assets', 'tidings-top200.opml'),
+    { onAccepted: reportOpmlProgress(event) }
+  ));
   handle('importOpmlDialog', (event, options = {}) => service.importOpmlDialog(BrowserWindow.fromWebContents(event.sender), {
     ...normalizeOpmlImportOptions(options),
-    onAccepted: (progress) => {
-      if (!event.sender.isDestroyed()) event.sender.send('tidings:opmlImportProgress', progress);
-    }
+    onAccepted: reportOpmlProgress(event)
   }));
   if (allowTestApi) {
     handle('importOpmlPath', (_event, filePath, options = {}) => (

@@ -2438,6 +2438,8 @@ function setButtonLabel(button, label, { text = false, title = true } = {}) {
 function updateOpmlImportControls() {
   const busy = state.opmlImporting;
   [
+    [$('#btnStarterFeeds'), 'list.starterFeeds'],
+    [$('#btnEmptyImportOpml'), 'list.emptyImportOpml'],
     [$('#importOpmlTool'), 'add.importOpml'],
     [$('#settingsImportOpml'), 'feeds.manager.import']
   ].forEach(([button, idleKey]) => {
@@ -5420,16 +5422,20 @@ function renderList(options = {}) {
       && !(appData.feedsRaw || []).length
       && !(appData.categories || []).length;
     if (firstRun) {
+      const showStarter = !enabledSyncAccounts().length;
       body.innerHTML = `
         <section class="list-empty-onboarding">
           <div class="list-empty-mark" aria-hidden="true">RSS</div>
           <h2>${esc(t('list.emptyFirstRunTitle'))}</h2>
-          <p>${esc(t('list.emptyFirstRunDesc'))}</p>
+          <p>${esc(t(showStarter ? 'list.starterDesc' : 'list.emptyFirstRunDesc'))}</p>
+          ${showStarter ? `<button class="usage-btn filled starter-feeds" id="btnStarterFeeds" type="button">${esc(t('list.starterFeeds'))}</button>` : ''}
           <div class="list-empty-actions">
-            <button class="usage-btn filled" id="btnEmptyAddFeed" type="button">${esc(t('actions.addFeed'))}</button>
+            <button class="usage-btn${showStarter ? '' : ' filled'}" id="btnEmptyAddFeed" type="button">${esc(t('actions.addFeed'))}</button>
             <button class="usage-btn" id="btnEmptyImportOpml" type="button">${esc(t('list.emptyImportOpml'))}</button>
           </div>
         </section>`;
+      updateOpmlImportControls();
+      $('#btnStarterFeeds')?.addEventListener('click', () => importOpml('', { starter: true }).catch(() => {}));
       $('#btnEmptyAddFeed')?.addEventListener('click', () => openModal());
       $('#btnEmptyImportOpml')?.addEventListener('click', () => chooseOpmlTargetAndImport().catch(() => {}));
       return;
@@ -11336,15 +11342,15 @@ async function chooseOpmlTargetAndImport() {
   await importOpml(choice.targetAccountId);
 }
 
-async function importOpml(targetAccountId = state.addTargetAccountId || '') {
+async function importOpml(targetAccountId = state.addTargetAccountId || '', { starter = false } = {}) {
   if (!api || state.opmlImporting) return;
   targetAccountId = directSyncAccount()?.id || targetAccountId;
   state.opmlImporting = true;
   updateOpmlImportControls();
   try {
-    const importAction = api.importOpmlDialog || api.importOpml;
+    const importAction = starter ? api.importStarterFeeds : api.importOpmlDialog || api.importOpml;
     if (!importAction) throw Object.assign(new Error('OPML_IMPORT_UNAVAILABLE'), { code: 'OPML_IMPORT_UNAVAILABLE' });
-    const result = await run(t('feeds.manager.import'), () => importAction({ targetAccountId }));
+    const result = await run(t('feeds.manager.import'), () => starter ? importAction() : importAction({ targetAccountId }));
     if (result?.canceled) return;
     notifyOpmlImportResult(result);
     await loadSnapshot();

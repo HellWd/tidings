@@ -520,6 +520,7 @@ test('preload keeps OPML calls backward compatible and exposes migration calls t
     }
   });
 
+  await api.importStarterFeeds({ targetAccountId: 'account-1', filePath: 'other.opml' });
   await api.importOpml();
   await api.importOpml({ targetAccountId: 'account-1' });
   await api.importOpmlPath('/tmp/subscriptions.opml');
@@ -532,6 +533,7 @@ test('preload keeps OPML calls backward compatible and exposes migration calls t
   });
 
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ['tidings:importStarterFeeds'],
     ['tidings:importOpmlDialog', {}],
     ['tidings:importOpmlDialog', { targetAccountId: 'account-1' }],
     ['tidings:importOpmlPath', '/tmp/subscriptions.opml', {}],

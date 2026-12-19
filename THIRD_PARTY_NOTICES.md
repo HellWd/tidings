@@ -4,7 +4,9 @@ Tidings reader code and application artwork
 
 Copyright (c) 2026 fuxiaoai
 
-See the [MIT License](LICENSE) for terms.
+See the [Apache License, Version 2.0](LICENSE) and [NOTICE](NOTICE).
+
+The optional starter collection is [Tidings RSS Top 200 v1.4.1](https://github.com/fuxiaoai/tidings-rss/releases/tag/v1.4.1). The catalog compilation is available under [CC0 1.0](https://github.com/fuxiaoai/tidings-rss/blob/v1.4.1/LICENSE). Publisher names, trademarks and linked content belong to their owners. Screenshots illustrate the reader and do not convey rights to third-party content.
 
 The provider icons in `renderer/icons` are selected from [Lobe Icons](https://github.com/lobehub/lobe-icons), package `@lobehub/icons-static-svg` 1.93.0. Brand names and logos belong to their respective owners.
 

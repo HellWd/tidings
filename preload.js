@@ -131,6 +131,7 @@ contextBridge.exposeInMainWorld('tidings', {
   removeCategory: (categoryId, options) => invoke('removeCategory', categoryId, options),
   removeFeed: (feedId) => invoke('removeFeed', feedId),
   removeFeeds: (feedIds) => invoke('removeFeeds', feedIds),
+  importStarterFeeds: () => invoke('importStarterFeeds'),
   importOpml: (options = {}) => invoke('importOpmlDialog', options),
   importOpmlPath: (filePath, options = {}) => invoke('importOpmlPath', filePath, options),
   exportOpml: () => invoke('exportOpmlDialog'),

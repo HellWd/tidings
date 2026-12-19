@@ -1653,7 +1653,9 @@ button[data-tooltip]:not(.read-exit):not(.modal-close) { position: relative; }
 .list-view-mismatch .list-empty-mark svg { width: 30px; height: 30px; }
 .list-empty-onboarding h2 { margin: 20px 0 0; color: var(--text); font-size: 20px; line-height: 1.3; }
 .list-empty-onboarding p { margin: 9px 0 0; max-width: 330px; color: var(--text-3); font-size: 13px; line-height: 1.65; }
-.list-empty-actions { display: flex; gap: 9px; margin-top: 20px; }
+.list-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 20px; }
+.list-empty-onboarding .starter-feeds { margin-top: 16px; }
+.list-empty-onboarding .starter-feeds + .list-empty-actions { margin-top: 9px; }
 
 /* ============ Reading Mode ============ */
 .read-exit {

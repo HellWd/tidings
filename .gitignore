@@ -23,6 +23,7 @@ tidings-config*.json
 tidings-data*.json*
 *.dmp
 *.opml
+!/src/main/assets/tidings-top200.opml
 *.sqlite
 *.sqlite3
 *.sqlite-*
