@@ -1,5 +1,10 @@
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
+const {
+  cancelWebReaderSafely,
+  cancelWebStreamSafely,
+  responseStreamTracker
+} = require('./response-stream-guard');
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_TIMEOUT_MS = 120_000;
@@ -128,7 +133,7 @@ function bodyReader(body) {
     const reader = body.getReader();
     return {
       next: () => reader.read(),
-      cancel: (reason) => reader.cancel(reason)
+      cancel: (reason) => cancelWebReaderSafely(reader, reason, body)
     };
   }
   if (typeof body[Symbol.asyncIterator] === 'function') {
@@ -498,7 +503,8 @@ class FeedNetworkClient {
       maxTransferBytes: DEFAULT_MAX_BODY_BYTES,
       compressed: false,
       pendingChunk: null,
-      pendingOffset: 0
+      pendingOffset: 0,
+      trace: responseStreamTracker.begin({ kind: 'feed:proxy', transport: 'electron-proxy' })
     };
     this.proxyOperations.set(key, operation);
     task.proxyOperationKeys.add(key);
@@ -521,8 +527,12 @@ class FeedNetworkClient {
       }))
       .then((response) => {
         if (operation.closed || task.settled) {
-          response?.body?.cancel?.().catch?.(() => {});
-          response?.body?.destroy?.();
+          operation.trace?.finish({ state: 'canceled', reason: 'closed-before-response' });
+          if (typeof response?.body?.cancel === 'function') {
+            void cancelWebStreamSafely(response.body, 'Proxy operation closed');
+          } else {
+            response?.body?.destroy?.();
+          }
           return;
         }
         let headerEntries = responseHeaderEntries(response?.headers);
@@ -568,6 +578,7 @@ class FeedNetworkClient {
         const frame = await operation.reader.next();
         if (operation.closed) return;
         if (frame.done) {
+          operation.trace?.finish({ state: 'completed' });
           this.postToTask(operation.task, {
             type: 'proxy-end',
             id: operation.task.id,
@@ -581,6 +592,7 @@ class FeedNetworkClient {
           : frame.value instanceof Uint8Array
             ? Buffer.from(frame.value.buffer, frame.value.byteOffset, frame.value.byteLength)
             : Buffer.from(frame.value || '');
+        operation.trace?.recordChunk(operation.pendingChunk.byteLength);
       }
       const end = Math.min(operation.pendingChunk.byteLength, operation.pendingOffset + this.proxyChunkBytes);
       const piece = operation.pendingChunk.subarray(operation.pendingOffset, end);
@@ -627,6 +639,10 @@ class FeedNetworkClient {
 
   cancelProxyOperation(operation, error = abortError()) {
     if (!operation || operation.closed) return;
+    operation.trace?.finish({
+      state: error ? 'canceled' : 'completed',
+      reason: error?.code || error?.message || ''
+    });
     this.removeProxyOperation(operation);
     operation.controller.abort();
     Promise.resolve(operation.reader?.cancel?.(error || undefined)).catch(() => {});
@@ -634,6 +650,10 @@ class FeedNetworkClient {
 
   failProxyOperation(operation, error) {
     if (!operation || operation.closed) return;
+    operation.trace?.finish({
+      state: 'errored',
+      reason: error?.code || error?.message || 'proxy-error'
+    });
     const task = operation.task;
     const serialized = serializeError(error);
     this.cancelProxyOperation(operation, error);

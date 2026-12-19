@@ -1040,3 +1040,42 @@ test('authorizes image proxy requests from the stored entry and rejects forged U
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('readBufferBounded safely cancels buffered Readable.toWeb streams without uncaught errors and tags transport', async () => {
+  const { Readable } = require('node:stream');
+  const uncaught = [];
+  const onUncaught = (error) => uncaught.push(error);
+  process.on('uncaughtException', onUncaught);
+  try {
+    const response = await fetchWithPolicy('https://proxy.example/large.xml', {
+      policy: derivedPublicPolicy(),
+      lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      systemProxyTransport: {
+        resolveProxy: async () => 'PROXY 127.0.0.1:7890',
+        fetch: async () => {
+          const readable = new Readable({ read() {} });
+          const body = Readable.toWeb(readable);
+          readable.push(Buffer.alloc(32768, 0x41));
+          readable.push(Buffer.alloc(32768, 0x42));
+          readable.push(Buffer.alloc(32768, 0x43));
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({ 'content-type': 'application/xml' }),
+            body
+          };
+        }
+      }
+    });
+    assert.equal(response.network.transport, 'electron-proxy');
+    await assert.rejects(
+      readBufferBounded(response, 16384),
+      (error) => error.code === 'NETWORK_RESPONSE_TOO_LARGE'
+    );
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.deepEqual(uncaught, []);
+  } finally {
+    process.removeListener('uncaughtException', onUncaught);
+  }
+});

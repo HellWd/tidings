@@ -14,6 +14,7 @@ test('copies one sanitized fatal diagnostic and safely relaunches once', async (
     dataDir: dir,
     getLocale: () => 'zh-CN',
     getAppVersion: () => '1.1.4',
+    getRecentStreams: () => ['#9 kind=image:scope transport=electron-proxy state=canceled bytes=512 first=512 dur=5ms ago=1ms reason=abort'],
     logger: { error() {} },
     beforeExit: async () => { order.push('drain'); return { durable: true }; },
     clipboard: { writeText: (text) => copied.push(text) },
@@ -43,6 +44,7 @@ test('copies one sanitized fatal diagnostic and safely relaunches once', async (
   assert.deepEqual(order, ['drain', 'relaunch', 'exit']);
   assert.equal(copied.length, 1);
   assert.doesNotMatch(copied[0], /password|secret/);
+  assert.match(copied[0], /Recent streams:\n#9 kind=image:scope transport=electron-proxy/);
   const file = path.join(dir, 'diagnostics', 'last-main-error.txt');
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   fs.rmSync(dir, { recursive: true, force: true });

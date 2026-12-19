@@ -58,3 +58,20 @@ test('normalizes non-Error throws without leaking object secrets', () => {
   assert.match(text, /EAI_AGAIN/);
   assert.doesNotMatch(text, /object-secret|cookie-secret/);
 });
+
+test('includes bounded sanitized recent stream summaries in formatted diagnostics', () => {
+  const diagnostic = createErrorDiagnostic(new Error('stream failure'), {
+    phase: 'uncaughtException',
+    recentStreams: [
+      '#1 kind=image:scope transport=electron-proxy state=canceled bytes=787127 first=787127 dur=14ms ago=3ms reason=https://user:pass@cdn.example/a.png?token=secret123',
+      '#2 kind=feed:proxy transport=electron-proxy state=completed bytes=4096 first=4096 dur=20ms ago=50ms'
+    ]
+  });
+  const text = formatErrorDiagnostic(diagnostic);
+  assert.match(text, /Recent streams:/);
+  assert.match(text, /#1 kind=image:scope transport=electron-proxy/);
+  assert.match(text, /#2 kind=feed:proxy transport=electron-proxy/);
+  assert.doesNotMatch(text, /user:pass|secret123/);
+  assert.ok(text.split('\n').length <= 40);
+  assert.ok(Buffer.byteLength(text, 'utf8') <= 8192);
+});
