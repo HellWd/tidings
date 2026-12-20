@@ -144,7 +144,7 @@ YouTube、B 站等视频源自动以封面卡片呈现，视觉类与摄影订�
 ### 下载与安装
 
 - **macOS（12 及以上）**：点击左上角苹果菜单 →「关于本机」，M 系列芯片下载 [Apple 芯片版（arm64）](https://tidings.info/download/macos?arch=arm64)，Intel 处理器下载 [Intel 版（x64）](https://tidings.info/download/macos?arch=x64)。解压 ZIP 后将 `Tidings.app` 拖入「应用程序」即可。
-  - **签名说明**：当前开源发行包采用本地临时签名（ad-hoc），未经 Apple 公证，首次打开时 macOS 可能会拦截提示。你可以通过 [GitHub Releases 与 SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest) 核对文件校验值，或者按下方指南从源码自行构建。
+  - **官方安装包**已使用 Developer ID 签名并通过 Apple 公证。你可以通过 [GitHub Releases 与 SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest) 核对文件校验值，或者按下方指南从源码自行构建。
 - **Windows**：目前提供源码运行与本地一键打包，按下方「本地运行与源码构建」执行 `npm run build` 后，保留整个 `Tidings` 输出目录并运行 `Tidings.exe` 即可。
 
 ### 本地存储、同步与网络说明

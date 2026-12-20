@@ -142,7 +142,7 @@ For supported communities such as V2EX and LINUX DO, Tidings fetches and display
 ### Installation
 
 - **macOS (12 or later)**: Open **Apple menu → About This Mac**. Download [Apple Silicon (arm64)](https://tidings.info/download/macos?arch=arm64) for M-series chips or [Intel (x64)](https://tidings.info/download/macos?arch=x64) for Intel processors. Unzip the archive and drag `Tidings.app` into **Applications**.
-  - **Code signing note**: Open-source macOS archives are ad-hoc signed and not notarized by Apple, so macOS Gatekeeper may block first launch. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
+  - **Official Mac downloads** are signed with Developer ID and notarized by Apple. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
 - **Windows**: Run or build from source using the steps below. Keep the generated `Tidings` folder intact and launch `Tidings.exe`.
 
 ### Local Storage, Sync & Network Transparency
