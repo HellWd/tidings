@@ -344,6 +344,8 @@ const platformInfo = () => appData.platform || DATA.platform || {
   os: IS_MAC ? 'darwin' : 'unknown', isMac: IS_MAC, isWindows: false, dockBadge: IS_MAC
 };
 const platformKey = (key) => (platformInfo().isWindows ? `${key}.windows` : key);
+// The Command key symbol means nothing on a Windows keyboard.
+const platformIcon = (icon, windowsIcon) => (platformInfo().isWindows && icon === '⌘' ? windowsIcon : icon);
 const applyPlatformPresentation = () => {
   document.documentElement.dataset.platform = platformInfo().os || 'unknown';
 };
@@ -9236,7 +9238,7 @@ function renderSettingsNav() {
     row.className = 'set-nav-item' + (item.key === state.settingsTab ? ' active' : '');
     row.dataset.settingsTab = item.key;
     row.setAttribute('aria-current', item.key === state.settingsTab ? 'page' : 'false');
-    row.innerHTML = `<span class="sni-icon">${esc(item.icon)}</span><span>${esc(item.label)}</span>`;
+    row.innerHTML = `<span class="sni-icon">${esc(platformIcon(item.icon, '🔗'))}</span><span>${esc(item.label)}</span>`;
     const selectTab = () => {
       state.settingsTab = item.key;
       renderSettingsNav();
@@ -9544,7 +9546,7 @@ function renderIntegrationSettings() {
       </div>
       <div class="integration-setting-list">
         ${exportSettingRow('✓', t('integrations.obsidian.enabled.title'), t('integrations.obsidian.enabled.desc'), switchHtml(!!obsidian.enabled, 'integrations.obsidian.enabled'))}
-        ${exportSettingRow('⌘', t('integrations.obsidian.path.title'), t('integrations.obsidian.path.desc'), directoryInputHtml('integrations.obsidian.path', obsidian.path, t(platformKey('integrations.obsidian.path.placeholder')), 'obsidian'))}
+        ${exportSettingRow(platformIcon('⌘', '📁'), t('integrations.obsidian.path.title'), t('integrations.obsidian.path.desc'), directoryInputHtml('integrations.obsidian.path', obsidian.path, t(platformKey('integrations.obsidian.path.placeholder')), 'obsidian'))}
         ${exportSettingRow('AI', t('integrations.obsidian.aiDescription.title'), t('integrations.obsidian.aiDescription.desc'), switchHtml(!!obsidian.aiDescription, 'integrations.obsidian.aiDescription', { disabled: !obsidian.enabled }))}
       </div>
     </section>

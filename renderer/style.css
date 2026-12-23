@@ -95,6 +95,8 @@ html, body {
 .titlebar { height: 30px; -webkit-app-region: drag; flex: none; }
 [data-platform="darwin"] .titlebar { height: 44px; }
 [data-platform="win32"] .titlebar { display: none; }
+/* No title bar spacer here, so leave room for the unread badges above the tabs. */
+[data-platform="win32"] .view-tabs { padding-top: 10px; }
 [data-platform="win32"] .list-head,
 [data-platform="win32"] .content-head { -webkit-app-region: no-drag; }
 
