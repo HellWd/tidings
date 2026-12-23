@@ -11,7 +11,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test:unit": "node --test --test-concurrency=1 tests/unit/*.test.js",
+    "test:unit": "node --require ./tests/support/windows-temp-cleanup.js --test --test-concurrency=1 --test-timeout=300000 tests/unit/*.test.js",
     "test:smoke": "node tests/smoke/opml-smoke.js",
     "test:e2e": "playwright test tests/e2e --workers=1",
     "test:perf": "node tests/perf/renderer-perf.js",

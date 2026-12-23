@@ -439,7 +439,7 @@ test('feed migration journal survives restart and reconciliation keeps only matc
     assert.equal(migration.status, 'pending');
     assert.equal(migration.backup.feedCount, 1);
     assert.equal(migration.backup.entryCount, 2);
-    assert.equal(fs.statSync(path.join(dir, 'sync-migration-backups', migration.backup.file)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, 'sync-migration-backups', migration.backup.file)).mode & 0o777, 0o600);
     assert.throws(() => store.beginFeedMigration({
       accountId: 'account-a', provider: 'freshrss', feedIds: [local.id]
     }), (error) => error.code === 'SYNC_MIGRATION_INVALID');

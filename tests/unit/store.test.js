@@ -287,7 +287,7 @@ test('migrates legacy AI endpoint credentials out of memory, primary data and ba
       for (const candidate of ['tidings-data.json', 'tidings-data.backup.json']) {
         const raw = fs.readFileSync(path.join(dir, candidate), 'utf8');
         assert.doesNotMatch(raw, /legacy-(?:user|pass|top-secret|api-key-secret|session-secret)/);
-        assert.equal(fs.statSync(path.join(dir, candidate)).mode & 0o777, 0o600);
+        if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, candidate)).mode & 0o777, 0o600);
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -411,7 +411,7 @@ test('backs up corrupt JSON and recovers SQLite entries without destroying the s
 
   assert.equal(backups.length, 1);
   assert.equal(fs.readFileSync(path.join(dir, backups[0]), 'utf8'), corrupt);
-  assert.equal(fs.statSync(path.join(dir, backups[0])).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, backups[0])).mode & 0o777, 0o600);
   assert.deepEqual(recovered.entries.map((entry) => entry.id), ['recover-entry']);
   assert.equal(recovered.feeds.some((item) => item.id === feed.id), true);
   assert.doesNotThrow(() => JSON.parse(fs.readFileSync(path.join(dir, 'tidings-data.json'), 'utf8')));

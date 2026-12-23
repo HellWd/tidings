@@ -52,18 +52,29 @@ async function checkLaunch(executable, screenshot) {
     for (const run of [1, 2]) {
       const app = await _electron.launch({ executablePath: executable, env, timeout: 60_000 });
       const page = await app.firstWindow();
-      await page.locator('#btnSettings').waitFor({ timeout: 30_000 });
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.platform), 'win32');
+      // The renderer sets this once it has loaded settings from the main process.
+      await page.locator('html[data-platform="win32"]').waitFor({ timeout: 30_000 });
+      await page.locator('.vt-badge').first().waitFor({ timeout: 30_000 });
       const badgeTop = await page.locator('.vt-badge').first().evaluate((badge) => badge.getBoundingClientRect().top);
       assert.ok(badgeTop >= 0, `unread badges are cut off by ${-badgeTop}px`);
       if (run === 1) await page.screenshot({ path: path.join(output, `${screenshot}.png`) });
+      const pid = app.process().pid;
       await app.close();
+      // A leftover process would keep files locked and block the next install.
+      await waitFor(() => !isRunning(pid), `Tidings.exe ${pid} is still running after closing`);
       const state = JSON.parse(fs.readFileSync(path.join(library, 'diagnostics', 'last-runtime-state.json'), 'utf8'));
       assert.equal(state.phase, 'clean-exit', `start ${run} did not shut down cleanly`);
     }
   } finally {
-    fs.rmSync(library, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Throwing here would hide the result of the check itself.
+    try { fs.rmSync(library, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (error) {
+      console.warn(`Left ${library} behind: ${error.code}`);
+    }
   }
+}
+
+function isRunning(pid) {
+  try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
 const autostart = () => spawnSync('reg', ['query', RUN_KEY, '/v', RUN_VALUE]).status === 0;

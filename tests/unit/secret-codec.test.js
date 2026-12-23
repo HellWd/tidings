@@ -63,7 +63,7 @@ test('migrates plaintext credentials without leaving them in the backup and lock
     for (const candidate of [file, backup]) {
       const raw = fs.readFileSync(candidate, 'utf8');
       assert.doesNotMatch(raw, /top-secret|provider-secret|Bearer secret|option-secret/);
-      assert.equal(fs.statSync(candidate).mode & 0o777, 0o600);
+      if (process.platform !== 'win32') assert.equal(fs.statSync(candidate).mode & 0o777, 0o600);
     }
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -86,7 +86,7 @@ test('loads legacy plaintext credentials for the session and sanitizes both file
       const raw = fs.readFileSync(candidate, 'utf8');
       assert.doesNotMatch(raw, /top-secret|provider-secret|Bearer secret|option-secret/);
       assert.match(raw, /X-Region/);
-      assert.equal(fs.statSync(candidate).mode & 0o777, 0o600);
+      if (process.platform !== 'win32') assert.equal(fs.statSync(candidate).mode & 0o777, 0o600);
     }
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });

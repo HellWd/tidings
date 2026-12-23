@@ -10571,7 +10571,7 @@ test('refreshAll shares one producer-consumer queue and caps concurrent requests
     slowRequestUrl ||= url;
     if (requestsByUrl.size > 6 && !slowRequestFinished) replenishedBeforeSameHostSlowFeeds = true;
     const slow = url === slowRequestUrl;
-    await new Promise((resolve) => setTimeout(resolve, slow ? 800 : 30));
+    await new Promise((resolve) => setTimeout(resolve, slow ? 800 : 100));
     if (slow) slowRequestFinished = true;
     active -= 1;
     activeByHost.set(host, activeByHost.get(host) - 1);

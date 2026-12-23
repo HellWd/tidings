@@ -738,7 +738,8 @@ test('refresh overlap environment sidecar samples from an independent child proc
   } finally {
     await stopEnvironmentSidecar(sidecar);
   }
-  assert.equal(sidecar.exitCode, 0);
+  // Windows ends the process outright instead of delivering the stop signal.
+  if (process.platform !== 'win32') assert.equal(sidecar.exitCode, 0);
   assert.ok(sidecar.samples.length >= 1);
   assert.ok(sidecar.samples.every((sample) => Number.isFinite(sample.atEpochMs)));
   assert.ok(sidecar.samples.every((sample) => Number.isFinite(sample.heartbeatDelayMs)));

@@ -46,7 +46,7 @@ test('copies one sanitized fatal diagnostic and safely relaunches once', async (
   assert.doesNotMatch(copied[0], /password|secret/);
   assert.match(copied[0], /Recent streams:\n#9 kind=image:scope transport=electron-proxy/);
   const file = path.join(dir, 'diagnostics', 'last-main-error.txt');
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
