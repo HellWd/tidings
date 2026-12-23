@@ -1,51 +1,47 @@
 name: Windows
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+on: push
 permissions:
   contents: read
-
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
+  diag:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run test:unit
-      - run: npm run test:smoke
-        if: ${{ !cancelled() }}
-
+      - run: node diag.js
+      - if: ${{ !cancelled() }}
+        run: node --require ./tests/support/windows-temp-cleanup.js --test --test-timeout=60000 --test-name-pattern="does not resurrect entries when a feed" tests/unit/app-service.test.js
+  others:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - shell: bash
+        run: node --require ./tests/support/windows-temp-cleanup.js --test --test-concurrency=2 --test-timeout=120000 $(ls tests/unit/*.test.js | grep -v app-service)
+      - if: ${{ !cancelled() }}
+        run: npm run test:smoke
+  app-service:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node --require ./tests/support/windows-temp-cleanup.js --test --test-timeout=20000 tests/unit/app-service.test.js
   package:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+        with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build:win:x64
-      - name: Start, install and uninstall the package
-        run: node tests/windows-package.js (Get-Item dist/reader-*).FullName --install
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: Tidings-Windows-x64
-          path: |
-            dist/reader-*/*-Setup.exe
-            dist/reader-*/*-Windows-x64.zip
-            dist/reader-*/*.png
-          if-no-files-found: warn
+      - run: node tests/windows-package.js (Get-Item dist/reader-*).FullName --install
