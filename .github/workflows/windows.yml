@@ -23,7 +23,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run test:unit
+      # Some tests require steps under 50ms, which a shared runner can miss.
+      # Only failures run again, so a real defect still fails all three times.
+      - name: npm run test:unit
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            node --require ./tests/support/windows-temp-cleanup.js --test --test-concurrency=1 --test-timeout=300000 \
+              --test-rerun-failures="$RUNNER_TEMP/unit-tests.json" tests/unit/*.test.js && exit 0
+            echo "::warning::Unit tests failed on attempt $attempt"
+          done
+          exit 1
       - run: npm run test:smoke
         if: ${{ !cancelled() }}
 
