@@ -23,6 +23,7 @@ const { NoteStore, validateNote } = require('./note-store');
 const { EntryQueryWorker } = require('./entry-query-worker');
 const { EntryPersistenceAdapter } = require('./entry-persistence-adapter');
 const { testApiEnabled } = require('./runtime-mode');
+const { replaceFile, replaceFileSync } = require('./replace-file');
 const { platformCapabilities } = require('../shared/platform-capabilities');
 const { ArticleExtractorPool } = require('./article-extractor-pool');
 const { parseFeedUrl, fetchReadableArticle, fetchImageDataUrl, textExcerpt, resolveFeedInput, resolveFeedIcon, isValidIconDataUrl, contentBlocks, normalizeAssetUrl, hasEscapedFeedHtmlStructure, normalizeFeedHtml, isEscapedImagePlaceholder, isNaturalLanguagePreText, isUnsupportedWechatOpenBlock, readableTextFromHtml, plainTextExcerptFromHtml, isIntentionallyBodylessEntry } = require('./feed-service');
@@ -4332,7 +4333,7 @@ function writePrivateExportFile(filePath, content, fileSystem = fs) {
       flag: 'wx'
     });
     fileSystem.chmodSync(temporaryPath, PRIVATE_EXPORT_MODE);
-    fileSystem.renameSync(temporaryPath, filePath);
+    replaceFileSync(temporaryPath, filePath, { fileSystem });
   } catch (error) {
     try {
       fileSystem.unlinkSync(temporaryPath);
@@ -9371,7 +9372,7 @@ class TidingsService {
       if (!body) throw new Error('Upstream audio body is unavailable');
       await pipeline(body, fs.createWriteStream(temporaryPath, { flags: 'wx', mode: PRIVATE_EXPORT_MODE }));
       fs.chmodSync(temporaryPath, PRIVATE_EXPORT_MODE);
-      fs.renameSync(temporaryPath, result.filePath);
+      await replaceFile(temporaryPath, result.filePath);
       return {
         canceled: false,
         filePath: result.filePath,

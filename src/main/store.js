@@ -19,6 +19,7 @@ const {
 const { entryCacheBytes } = require('./entry-query-shared');
 const { DEFERRED_ENTRY_MARKER, DEFERRED_ENTRY_FIELDS, projectEntry } = require('./entry-projection');
 const { verifyFeedMigrationBackup } = require('./feed-migration-backup');
+const { replaceFile, replaceFileSync } = require('./replace-file');
 
 const MAX_SYNC_MUTATIONS = 2000;
 const MAX_DUE_SYNC_MUTATIONS = 200;
@@ -1544,7 +1545,7 @@ class JsonStore {
     try {
       fs.writeFileSync(tmp, JSON.stringify(diskData, null, 2), { mode: 0o600 });
       fs.chmodSync(tmp, 0o600);
-      fs.renameSync(tmp, this.file);
+      replaceFileSync(tmp, this.file);
       this.data.updatedAt = updatedAt;
       this.persistedAiDisk = structuredClone(diskData.settings?.ai || {});
       this.persistedAiRuntime = structuredClone(this.data.settings?.ai || {});
@@ -2202,7 +2203,7 @@ class JsonStore {
     if (!preparedBackup) {
       fs.writeFileSync(tmp, serialized, { mode: 0o600 });
       fs.chmodSync(tmp, 0o600);
-      fs.renameSync(tmp, backupPath);
+      replaceFileSync(tmp, backupPath);
     } else if (preparedBackup.file !== backupFile || !fs.existsSync(backupPath)) {
       throw new Error('Prepared migration backup is missing');
     }
@@ -2297,7 +2298,7 @@ class JsonStore {
       await write(']}');
       await file.sync();
       await file.close();
-      await fs.promises.rename(tmp, backupPath);
+      await replaceFile(tmp, backupPath);
       const finalRevision = worker.queryEntryRevision
         ? await worker.queryEntryRevision()
         : (await worker.queryEntriesByFeed(feedIds[0], { limit: 1 })).revision;

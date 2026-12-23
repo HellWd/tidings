@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const { replaceFileSync } = require('./replace-file');
 const COLORS = new Set(['yellow', 'green', 'blue', 'purple', 'pink']);
 const invalid = () => Object.assign(new Error('NOTE_INVALID'), { code: 'NOTE_INVALID' });
 
@@ -130,7 +131,7 @@ if (!isMainThread && workerData?.notesWorker) {
             count += 1;
           }
           fs.fsyncSync(file); fs.closeSync(file); file = undefined;
-          fs.renameSync(temporary, input.filePath);
+          replaceFileSync(temporary, input.filePath);
           result = { canceled: false, count };
         } finally {
           if (file !== undefined) fs.closeSync(file);
