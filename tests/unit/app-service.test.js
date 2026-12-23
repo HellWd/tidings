@@ -10169,6 +10169,9 @@ test('config import wakes automatic refresh when it changes the persisted interv
 });
 
 test('refreshAll keeps an explicit eight-consumer queue full without waiting for a slow feed batch', async () => {
+  // File writes are slower on Windows. Its limit still rules out fetching one
+  // feed at a time, which would take at least 3.4 seconds.
+  const [slowFeedMs, limitMs] = process.platform === 'win32' ? [1500, 3000] : [400, 900];
   let port = 0;
   let active = 0;
   let maxActive = 0;
@@ -10188,7 +10191,7 @@ test('refreshAll keeps an explicit eight-consumer queue full without waiting for
         <rss version="2.0"><channel><title>Concurrent ${req.url}</title><link>${baseUrl}/site${req.url}</link>
           <item><title>Concurrent item ${req.url}</title><link>${baseUrl}/item${req.url}</link><guid>${req.url}</guid></item>
         </channel></rss>`);
-    }, feedIndex === 0 ? 400 : 80);
+    }, feedIndex === 0 ? slowFeedMs : 80);
   });
   await new Promise((resolve) => server.listen(0, resolve));
   port = server.address().port;
@@ -10241,7 +10244,7 @@ test('refreshAll keeps an explicit eight-consumer queue full without waiting for
     assert.equal(maxReportedInFlight, 8);
     assert.equal(replenishedBeforeSlowFeed, true);
     assert.equal(writeCount, 1);
-    assert.ok(elapsed < 900, `expected concurrent refresh under 900ms, got ${elapsed}ms`);
+    assert.ok(elapsed < limitMs, `expected concurrent refresh under ${limitMs}ms, got ${elapsed}ms`);
     assert.equal(customRows.length, 25);
     assert.equal(customRows.every((feed) => feed.iconUrl === `http://127.0.0.1:${port}/favicon.ico`), true);
   } finally {
