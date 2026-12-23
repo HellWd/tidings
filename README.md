@@ -145,7 +145,7 @@ YouTube、B 站等视频源自动以封面卡片呈现，视觉类与摄影订�
 
 - **macOS（12 及以上）**：点击左上角苹果菜单 →「关于本机」，M 系列芯片下载 [Apple 芯片版（arm64）](https://tidings.info/download/macos?arch=arm64)，Intel 处理器下载 [Intel 版（x64）](https://tidings.info/download/macos?arch=x64)。解压 ZIP 后将 `Tidings.app` 拖入「应用程序」即可。
   - **官方安装包**已使用 Developer ID 签名并通过 Apple 公证。你可以通过 [GitHub Releases 与 SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest) 核对文件校验值，或者按下方指南从源码自行构建。
-- **Windows**：目前提供源码运行与本地一键打包，按下方「本地运行与源码构建」执行 `npm run build` 后，保留整个 `Tidings` 输出目录并运行 `Tidings.exe` 即可。
+- **Windows**：按下方「本地运行与源码构建」执行 `npm run build`，得到安装程序 `-Setup.exe` 和免安装 ZIP。免安装版请解压后保留整个目录，运行其中的 `Tidings.exe`。安装程序没有代码签名，首次运行时 SmartScreen 可能会提示。
 
 ### 本地存储、同步与网络说明
 
@@ -215,7 +215,7 @@ npm.cmd start
 | macOS（Apple 芯片） | `npm run build:mac:arm64` | `Tidings-<版本>-macOS-Apple-Silicon-arm64.zip` |
 | macOS（Intel） | `npm run build:mac:x64` | `Tidings-<版本>-macOS-Intel-x64.zip` |
 | macOS（双架构同时构建） | `npm run build` | 同目录下生成上述两个独立 ZIP |
-| Windows（本机架构） | `npm run build` | 完整的 `Tidings` 文件夹（内含 `Tidings.exe`） |
+| Windows（本机架构） | `npm run build` | 安装程序 `-Setup.exe`、免安装 ZIP 和 `Tidings` 文件夹 |
 
 更详细的环境排障、双包校验脚本与产物验收步骤，见 **[完整构建指南（BUILDING.md）](BUILDING.md)**。
 

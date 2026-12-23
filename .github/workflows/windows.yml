@@ -1,0 +1,51 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:smoke
+        if: ${{ !cancelled() }}
+
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:win:x64
+      - name: Start, install and uninstall the package
+        run: node tests/windows-package.js (Get-Item dist/reader-*).FullName --install
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: Tidings-Windows-x64
+          path: |
+            dist/reader-*/*-Setup.exe
+            dist/reader-*/*-Windows-x64.zip
+            dist/reader-*/*.png
+          if-no-files-found: warn

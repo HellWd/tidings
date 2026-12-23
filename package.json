@@ -22,7 +22,10 @@
     "test:perf:media": "node tests/perf/media-radar-perf.js",
     "test:subscriptions": "node tests/smoke/subscriptions.js",
     "build:mac:arm64": "node build.js arm64",
-    "build:mac:x64": "node build.js x64"
+    "build:mac:x64": "node build.js x64",
+    "build:win:x64": "node build.js x64",
+    "build:win:arm64": "node build.js arm64",
+    "test:windows-package": "node tests/windows-package.js"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
@@ -37,6 +40,8 @@
   "devDependencies": {
     "@electron/get": "5.1.0",
     "@playwright/test": "^1.61.1",
-    "electron": "43.1.0"
+    "electron": "43.1.0",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1"
   }
 }

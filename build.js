@@ -3,12 +3,9 @@ const path = require('node:path');
 const { execFileSync: run } = require('node:child_process');
 const { version } = require('./package.json');
 const mac = process.platform === 'darwin';
-if (!mac && process.platform !== 'win32') throw Error('Build on macOS or Windows.');
 const macTargets = { arm64: 'Apple-Silicon', x64: 'Intel' };
 const requested = process.argv[2];
-if (requested && (!mac || !Object.hasOwn(macTargets, requested))) {
-  throw Error('On macOS, choose arm64 or x64.');
-}
+if (requested && !Object.hasOwn(macTargets, requested)) throw Error('Choose arm64 or x64.');
 const out = path.resolve('dist');
 fs.mkdirSync(out, { recursive: true });
 const staging = fs.mkdtempSync(path.join(out, 'reader-'));
@@ -36,13 +33,17 @@ function installApp(resources) {
     '--registry=https://registry.npmjs.org'], {cwd:app,stdio:'inherit'});
 }
 
-async function buildMac(arch) {
+function downloadElectron(platform, arch) {
   const { downloadArtifact } = require('@electron/get');
-  const archive = await downloadArtifact({
+  return downloadArtifact({
     version: require('electron/package.json').version,
     checksums: require('./node_modules/electron/checksums.json'),
-    artifactName: 'electron', platform: 'darwin', arch
+    artifactName: 'electron', platform, arch
   });
+}
+
+async function buildMac(arch) {
+  const archive = await downloadElectron('darwin', arch);
   const dist = path.join(staging, arch);
   const bundle = path.join(dist, 'Tidings.app');
   const resources = path.join(bundle, 'Contents', 'Resources');
@@ -99,20 +100,69 @@ async function buildMac(arch) {
   console.log(path.relative(process.cwd(), zip));
 }
 
+// Replaces Electron's own icon and version details, which Windows shows in
+// Explorer, the taskbar, Task Manager and permission prompts.
+async function brandWindowsExecutable(file) {
+  const { Data, NtExecutable, NtExecutableResource, Resource } = await import('resedit');
+  const executable = NtExecutable.from(fs.readFileSync(file));
+  const resources = NtExecutableResource.from(executable);
+  const icons = Data.IconFile.from(fs.readFileSync('packaging/windows/icon.ico')).icons.map(icon => icon.data);
+  for (const group of Resource.IconGroupEntry.fromEntries(resources.entries)) {
+    Resource.IconGroupEntry.replaceIconsForResource(resources.entries, group.id, group.lang, icons);
+  }
+  const [info] = Resource.VersionInfo.fromEntries(resources.entries);
+  // These also write four-part version strings, so set the real ones afterwards.
+  const numbers = version.split(/[-+]/)[0].split('.').map(Number);
+  info.setFileVersion(...numbers, 0);
+  info.setProductVersion(...numbers, 0);
+  for (const language of info.getAllLanguagesForStringValues()) {
+    info.setStringValues(language, {
+      CompanyName: 'Tidings', FileDescription: 'Tidings', ProductName: 'Tidings', InternalName: 'Tidings',
+      OriginalFilename: 'Tidings.exe', LegalCopyright: 'Copyright 2026 Fuxiao (fuxiaoai). Apache License 2.0.',
+      FileVersion: version, ProductVersion: version
+    });
+  }
+  info.outputToResourceEntries(resources.entries);
+  resources.outputResource(executable);
+  fs.writeFileSync(file, Buffer.from(executable.generate()));
+}
+
+// Linux can make the folder and ZIP too. The installer has to run once while it
+// is being built, so that part needs Windows.
+async function buildWindows(arch) {
+  const archive = await downloadElectron('win32', arch);
+  const bundle = path.join(staging, 'Tidings');
+  fs.mkdirSync(bundle);
+  if (process.platform === 'win32') {
+    // Git for Windows can put a tar without ZIP support first in PATH.
+    run(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', archive, '-C', bundle]);
+  } else run('unzip', ['-q', archive, '-d', bundle]);
+  const executable = path.join(bundle, 'Tidings.exe');
+  fs.renameSync(path.join(bundle, 'electron.exe'), executable);
+  installApp(path.join(bundle, 'resources'));
+  await brandWindowsExecutable(executable);
+
+  const { build: pack, Platform, Arch } = require('electron-builder');
+  const packages = await pack({
+    targets: Platform.WINDOWS.createTarget(process.platform === 'win32' ? ['nsis', 'zip'] : ['zip'], Arch[arch]),
+    prepackaged: bundle,
+    config: { ...require('./packaging/windows/installer.js'), directories: { output: staging } },
+    publish: 'never'
+  });
+  console.log(path.relative(process.cwd(), bundle));
+  for (const file of packages) if (/\.(exe|zip)$/.test(file)) console.log(path.relative(process.cwd(), file));
+}
+
 async function build() {
   if (mac) {
     for (const arch of requested ? [requested] : Object.keys(macTargets)) await buildMac(arch);
     return;
   }
-  require('electron');
-  const bundle = path.join(staging, 'Tidings');
-  fs.cpSync(path.resolve('node_modules/electron/dist'), bundle, { recursive: true });
-  fs.renameSync(path.join(bundle, 'electron.exe'), path.join(bundle, 'Tidings.exe'));
-  installApp(path.join(bundle, 'resources'));
-  console.log(path.relative(process.cwd(), bundle));
+  await buildWindows(requested || (process.arch === 'arm64' ? 'arm64' : 'x64'));
 }
 
 build().catch(error => {
   console.error(error);
-  process.exitCode = 1;
+  // An exit hook inside electron-builder would reset process.exitCode to 0.
+  process.exit(1);
 });

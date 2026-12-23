@@ -48,7 +48,8 @@ npm.cmd start
 | Mac，Apple 芯片 | `npm run build:mac:arm64` | `Tidings-版本号-macOS-Apple-Silicon-arm64.zip` |
 | Mac，Intel | `npm run build:mac:x64` | `Tidings-版本号-macOS-Intel-x64.zip` |
 | Mac，两种芯片 | `npm run build` | 同目录下两个独立 ZIP |
-| Windows，本机架构 | `npm run build` | `Tidings` 文件夹，内含 `Tidings.exe` |
+| Windows，本机架构 | `npm run build` | `Tidings-版本号-Windows-x64-Setup.exe` 安装程序、同名免安装 ZIP，以及 `Tidings` 文件夹 |
+| Windows，指定架构 | `npm run build:win:x64` 或 `npm run build:win:arm64` | 同上 |
 
 Mac 上可为两种芯片分别构建。只给自己用时，按「苹果菜单 → 关于本机」选择一行即可。Mac 本地包采用临时签名，没有经过 Apple 公证。Windows 请保留整个输出目录，单独拷贝 exe 会缺少运行文件。
 
@@ -69,6 +70,8 @@ library="$(mktemp -d)"
 TIDINGS_DATA_DIR="$library" ./Tidings.app/Contents/MacOS/Tidings
 ```
 
+Windows 可以先运行 `node tests/windows-package.js dist/reader-XXXXXX`，核对应用文件、版本信息和图标，并实际启动两次。加上 `--install` 还会检查安装和卸载，这会替换当前用户已安装的 Tidings，请只在测试机或 CI 上使用。推送到 GitHub 后，[Windows 工作流](.github/workflows/windows.yml)会自动执行这些检查，并在运行页面提供安装包下载。
+
 Windows 在第 2 步设置了临时目录的 PowerShell 中进入打包后的 `Tidings` 文件夹，运行 `.\Tidings.exe`，重启时复用该终端。
 
 ## 常见问题
@@ -83,4 +86,4 @@ Windows 在第 2 步设置了临时目录的 PowerShell 中进入打包后的 `T
 2. Run `npm start` for the default library. For development on Mac use `TIDINGS_DATA_DIR="$(mktemp -d)" npm start`. In a fresh Windows PowerShell session set `$env:TIDINGS_DATA_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())` and run `npm.cmd start`. Reuse the same directory to check persistence.
 3. Run `npm run test:unit` and `npm run test:smoke`. See [development and tests](CONTRIBUTING.md#english) for the full matrix. Keep the runtime file list in [build-files.txt](build-files.txt) current.
 4. On Mac, run `npm run build:mac:arm64` for Apple Silicon, `npm run build:mac:x64` for Intel or `npm run build` for both ZIPs. Local builds are ad hoc signed and unnotarized. For a dual build, substitute the printed output directory in `node tests/mac-packages.js dist/reader-XXXXXX` to check signatures, payloads and architectures.
-5. On Windows, run `npm run build` and keep the entire generated `Tidings` folder together. Start `Tidings.exe` from it. On either platform, test the matching build with an isolated profile and verify a subscription survives restart.
+5. On Windows, run `npm run build` for an unsigned installer, a portable ZIP and the unpacked `Tidings` folder. Check them with `node tests/windows-package.js dist/reader-XXXXXX`. Adding `--install` also installs and uninstalls the app, replacing any Tidings installed for the current user, so keep that for CI or a test machine. The [Windows workflow](.github/workflows/windows.yml) runs all of this on every push and offers the packages for download. On either platform, test the matching build with an isolated profile and verify a subscription survives restart.

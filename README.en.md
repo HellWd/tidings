@@ -143,7 +143,7 @@ For supported communities such as V2EX and LINUX DO, Tidings fetches and display
 
 - **macOS (12 or later)**: Open **Apple menu → About This Mac**. Download [Apple Silicon (arm64)](https://tidings.info/download/macos?arch=arm64) for M-series chips or [Intel (x64)](https://tidings.info/download/macos?arch=x64) for Intel processors. Unzip the archive and drag `Tidings.app` into **Applications**.
   - **Official Mac downloads** are signed with Developer ID and notarized by Apple. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
-- **Windows**: Run or build from source using the steps below. Keep the generated `Tidings` folder intact and launch `Tidings.exe`.
+- **Windows**: Run `npm run build` as described below to get a `-Setup.exe` installer and a portable ZIP. For the portable version, extract the ZIP, keep the folder intact and launch `Tidings.exe`. The installer is not code signed, so SmartScreen may warn on first run.
 
 ### Local Storage, Sync & Network Transparency
 
@@ -210,7 +210,7 @@ Builds are written into a fresh `dist/reader-XXXXXX/` directory and the output p
 | macOS (Apple Silicon) | `npm run build:mac:arm64` | `Tidings-<version>-macOS-Apple-Silicon-arm64.zip` |
 | macOS (Intel) | `npm run build:mac:x64` | `Tidings-<version>-macOS-Intel-x64.zip` |
 | macOS (both architectures) | `npm run build` | Both separate ZIP archives in one directory |
-| Windows (host architecture) | `npm run build` | Complete `Tidings` folder containing `Tidings.exe` |
+| Windows (host architecture) | `npm run build` | `-Setup.exe` installer, portable ZIP and the `Tidings` folder |
 
 For troubleshooting, dual-package verification (`tests/mac-packages.js`), and full verification steps, see **[BUILDING.md](BUILDING.md#english)**.
 
