@@ -1052,6 +1052,7 @@ function ensureSettingsShape(settings) {
     categoryDisplayMode,
     closeToTray: settings.general?.closeToTray !== false,
     notifyNewArticles: settings.general?.notifyNewArticles === true,
+    checkForUpdates: settings.general?.checkForUpdates !== false,
     refreshIntervalMinutes: normalizeRefreshIntervalMinutes(settings.general?.refreshIntervalMinutes),
     initialUnreadWindowDays: clampNumber(
       settings.general?.initialUnreadWindowDays,

@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
     autoLaunch: false,
     closeToTray: true,
     notifyNewArticles: false,
+    checkForUpdates: true,
     language: 'zh-CN',
     hideRead: false,
     startupUnreadOnly: false,

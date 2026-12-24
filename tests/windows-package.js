@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { version } = require('../package.json');
+const { version, repository } = require('../package.json');
+const { UpdateService, manifestName } = require('../src/main/update-service');
 
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const RUN_VALUE = 'org.tidings.reader';
@@ -149,6 +150,61 @@ async function waitFor(condition, message) {
   assert.fail(message);
 }
 
+// Main processes started from this installation. Windows may report the path in
+// its long form where the check uses the short one, so compare the folder name.
+function runningCopies(executable) {
+  const query = `Get-CimInstance Win32_Process -Filter "Name='Tidings.exe'" | ForEach-Object { "$($_.ProcessId)|$($_.CommandLine)" }`;
+  const { stdout } = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', query], { encoding: 'utf8' });
+  const folder = `\\${path.basename(path.dirname(executable))}\\`;
+  return stdout.split(/\r?\n/).filter((line) => line.includes(folder) && !line.includes('--type='));
+}
+
+// Takes the in-app update from finding a release to the new copy opening, with
+// the real installer. Only GitHub's answers come from this build's own files.
+async function checkUpdate(executable, setup) {
+  const { _electron } = require('@playwright/test');
+  const manifest = findOne(/^Tidings-Windows-(x64|arm64)\.json$/);
+  const updates = new UpdateService({
+    version: '0.0.1',
+    repository,
+    executable,
+    downloadDir: path.join(os.tmpdir(), 'tidings update check'),
+    fetch: async (url) => new Response(fs.readFileSync(url.endsWith(manifestName(process.arch)) ? manifest : setup))
+  });
+  const previousDataDir = process.env.TIDINGS_DATA_DIR;
+  await withLibrary(async (library, env) => {
+    const app = await _electron.launch({ executablePath: executable, args: ['--hidden'], env, timeout: 60_000 });
+    const page = await app.firstWindow();
+    await page.locator('html[data-platform="win32"]').waitFor({ state: 'attached', timeout: 30_000 });
+    // The app itself asks the real GitHub, whatever is released there right now.
+    const found = await page.evaluate(() => window.tidings.checkForUpdates());
+    assert.equal(found?.error, '', `checking GitHub for updates failed: ${found?.error}`);
+    assert.deepEqual(await updates.check(), { status: 'available', version, percent: 0, canInstall: true, error: '' });
+    assert.equal((await updates.download()).status, 'ready');
+    const { pid } = app.process();
+    // The installer finds the running copy through its library.
+    process.env.TIDINGS_DATA_DIR = library;
+    const before = fs.statSync(executable).ctimeMs;
+    assert.equal((await updates.install()).status, 'installing');
+    await waitFor(() => !isRunning(pid), 'the update left the old version running');
+    assertCleanExit(library, 'the update killed Tidings instead of asking it to quit');
+    await waitFor(() => fs.existsSync(executable) && fs.statSync(executable).ctimeMs !== before
+      && runningCopies(executable).length > 0, 'Tidings did not open again after the update');
+    // The new copy may use either library, depending on how Windows started it.
+    await waitFor(() => {
+      for (const dataDir of [library, previousDataDir]) {
+        const target = { ...process.env, TIDINGS_DATA_DIR: dataDir };
+        if (!dataDir) delete target.TIDINGS_DATA_DIR;
+        spawnSync(executable, ['--quit'], { env: target, timeout: 30_000 });
+      }
+      return runningCopies(executable).length === 0;
+    }, 'the updated version did not quit');
+  });
+  if (previousDataDir === undefined) delete process.env.TIDINGS_DATA_DIR;
+  else process.env.TIDINGS_DATA_DIR = previousDataDir;
+  fs.rmSync(updates.downloadDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
 async function checkInstaller(setup) {
   const target = path.join(os.tmpdir(), 'Tidings install check');
   const executable = path.join(target, 'Tidings.exe');
@@ -164,6 +220,8 @@ async function checkInstaller(setup) {
   await checkLaunch(executable, 'installed');
 
   await checkUpgradeWhileRunning(executable, runSetup);
+  await checkUpdate(executable, setup);
+  console.log('An update downloads, installs and opens the new version');
   // Launch at login is still on from the check above.
   execFileSync(path.join(target, 'Uninstall Tidings.exe'), ['/S'], { timeout: 180_000 });
   // The uninstaller continues in a copy of itself after this process returns.

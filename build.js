@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync: run } = require('node:child_process');
 const { version } = require('./package.json');
+const { installerName, manifestName, sha256 } = require('./src/main/update-service');
 const mac = process.platform === 'darwin';
 const macTargets = { arm64: 'Apple-Silicon', x64: 'Intel' };
 const requested = process.argv[2];
@@ -149,8 +150,15 @@ async function buildWindows(arch) {
     config: { ...require('./packaging/windows/installer.js'), directories: { output: staging } },
     publish: 'never'
   });
+  const setup = packages.find(file => path.basename(file) === installerName(version, arch));
+  if (setup) {
+    // Installed copies read this from the latest release to find updates.
+    const manifest = path.join(staging, manifestName(arch));
+    fs.writeFileSync(manifest, JSON.stringify({ version, size: fs.statSync(setup).size, sha256: await sha256(setup) }, null, 2) + '\n');
+    packages.push(manifest);
+  } else if (process.platform === 'win32') throw Error('The installer is missing or has an unexpected name.');
   console.log(path.relative(process.cwd(), bundle));
-  for (const file of packages) if (/\.(exe|zip)$/.test(file)) console.log(path.relative(process.cwd(), file));
+  for (const file of packages) if (/\.(exe|zip|json)$/.test(file)) console.log(path.relative(process.cwd(), file));
 }
 
 async function build() {

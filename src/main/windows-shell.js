@@ -17,6 +17,8 @@ const COPY = {
     hintTitle: 'Tidings 仍在后台运行',
     hintBody: '订阅会继续刷新。点击托盘图标可重新打开，右键可退出；也可在「设置 → 通用」中改为关闭窗口时直接退出。',
     newArticles: (count) => `${count} 篇新文章`,
+    updateTitle: (version) => `Tidings ${version} 可以更新了`,
+    updateBody: '打开「设置 → 关于」即可更新。',
     feedSeparator: '、',
     moreFeeds: (names, count) => `${names}等 ${count} 个订阅源`
   },
@@ -27,6 +29,8 @@ const COPY = {
     unread: (count) => `${count} unread`,
     hintTitle: 'Tidings is still running',
     hintBody: 'Feeds keep refreshing. Click the tray icon to reopen, or right-click it to quit. You can change this in Settings → General.',
+    updateTitle: (version) => `Tidings ${version} is available`,
+    updateBody: 'Open Settings → About to update.',
     newArticles: (count) => (count === 1 ? '1 new article' : `${count} new articles`),
     feedSeparator: ', ',
     moreFeeds: (names, count) => `${names} and more (${count} feeds)`
@@ -161,6 +165,11 @@ class WindowsShell {
     this.notify(copy.newArticles(this.pending.count), body);
     this.pending = { count: 0, feeds: [] };
     this.lastNotifiedAt = this.now();
+  }
+
+  announceUpdate(version) {
+    if (this.win?.isFocused()) return;
+    this.notify(this.copy.updateTitle(version), this.copy.updateBody);
   }
 
   notify(title, content) {

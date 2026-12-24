@@ -88,6 +88,7 @@ src/main/secret-codec.js
 src/main/startup-diagnostics.js
 src/main/store.js
 src/main/sync-account-service.js
+src/main/update-service.js
 src/main/window-security.js
 src/main/windows-shell.js
 src/shared/ai-endpoint-policy.js

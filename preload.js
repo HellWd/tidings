@@ -177,5 +177,15 @@ contextBridge.exposeInMainWorld('tidings', {
   toggleStar: (entryId) => invoke('toggleStar', entryId),
   openBriefReference: (briefId, referenceNumber) => invoke('openBriefReference', briefId, referenceNumber),
   openExternal: (url) => invoke('openExternal', url),
-  copyText: (text) => invoke('copyText', text)
+  copyText: (text) => invoke('copyText', text),
+  getUpdateState: () => invoke('getUpdateState'),
+  checkForUpdates: () => invoke('checkForUpdates'),
+  downloadUpdate: () => invoke('downloadUpdate'),
+  installUpdate: () => invoke('installUpdate'),
+  openReleasePage: () => invoke('openReleasePage'),
+  onUpdateState: (callback) => {
+    const listener = (_event, updateState) => callback(updateState);
+    ipcRenderer.on('tidings:updateState', listener);
+    return () => ipcRenderer.removeListener('tidings:updateState', listener);
+  }
 });

@@ -70,9 +70,17 @@ library="$(mktemp -d)"
 TIDINGS_DATA_DIR="$library" ./Tidings.app/Contents/MacOS/Tidings
 ```
 
-Windows 可以先运行 `node tests/windows-package.js dist/reader-XXXXXX`，核对应用文件、版本信息和图标，并实际启动两次，确认窗口按钮、收起到托盘和重新打开都正常。加上 `--install` 还会检查安装、运行中升级和卸载，这会替换当前用户已安装的 Tidings，请只在测试机或 CI 上使用。推送到 GitHub 后，[Windows 工作流](.github/workflows/windows.yml)会自动执行这些检查，并在运行页面提供安装包下载。
+Windows 可以先运行 `node tests/windows-package.js dist/reader-XXXXXX`，核对应用文件、版本信息和图标，并实际启动两次，确认窗口按钮、收起到托盘和重新打开都正常。加上 `--install` 还会检查安装、运行中升级、应用内更新和卸载，这会替换当前用户已安装的 Tidings，请只在测试机或 CI 上使用。推送到 GitHub 后，[Windows 工作流](.github/workflows/windows.yml)会自动执行这些检查，并在运行页面提供安装包下载。
 
 Windows 在第 2 步设置了临时目录的 PowerShell 中进入打包后的 `Tidings` 文件夹，运行 `.\Tidings.exe`，重启时复用该终端。
+
+## 发布 Windows 新版本
+
+1. 提高 `package.json` 和 `package-lock.json` 中的版本号，例如执行 `npm version 2.2.0 --no-git-tag-version`，提交后推送。
+2. 在 GitHub 仓库的 Actions 页面选择 Windows 工作流，点击 Run workflow。检查全部通过后，它会创建一个草稿版本，附带安装程序、免安装 ZIP 和更新清单 `Tidings-Windows-x64.json`。
+3. 在 Releases 页面检查草稿，写好说明后发布。发布后，已安装的 Tidings 会在一天内提示更新。
+
+更新来自 `package.json` 中 `repository` 指定的仓库，Fork 后请改成自己的仓库。请保留三个附件的文件名。Tidings 下载后会核对清单中的大小和 SHA-256，但清单与安装程序存放在同一处，所以能够发布版本的 GitHub 账号就能向所有用户推送程序，请为它开启两步验证。
 
 ## 常见问题
 
@@ -86,4 +94,4 @@ Windows 在第 2 步设置了临时目录的 PowerShell 中进入打包后的 `T
 2. Run `npm start` for the default library. For development on Mac use `TIDINGS_DATA_DIR="$(mktemp -d)" npm start`. In a fresh Windows PowerShell session set `$env:TIDINGS_DATA_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())` and run `npm.cmd start`. Reuse the same directory to check persistence.
 3. Run `npm run test:unit` and `npm run test:smoke`. See [development and tests](CONTRIBUTING.md#english) for the full matrix. Keep the runtime file list in [build-files.txt](build-files.txt) current.
 4. On Mac, run `npm run build:mac:arm64` for Apple Silicon, `npm run build:mac:x64` for Intel or `npm run build` for both ZIPs. Local builds are ad hoc signed and unnotarized. For a dual build, substitute the printed output directory in `node tests/mac-packages.js dist/reader-XXXXXX` to check signatures, payloads and architectures.
-5. On Windows, run `npm run build` for an unsigned installer, a portable ZIP and the unpacked `Tidings` folder. Check them with `node tests/windows-package.js dist/reader-XXXXXX`. Adding `--install` also installs and uninstalls the app, replacing any Tidings installed for the current user, so keep that for CI or a test machine. The [Windows workflow](.github/workflows/windows.yml) runs all of this on every push and offers the packages for download. On either platform, test the matching build with an isolated profile and verify a subscription survives restart.
+5. On Windows, run `npm run build` for an unsigned installer, a portable ZIP and the unpacked `Tidings` folder. Check them with `node tests/windows-package.js dist/reader-XXXXXX`. Adding `--install` also installs and uninstalls the app, replacing any Tidings installed for the current user, so keep that for CI or a test machine. The [Windows workflow](.github/workflows/windows.yml) runs all of this on every push and offers the packages for download. To release a version, raise it in `package.json` and `package-lock.json`, start the workflow by hand and publish the draft release it creates. Installed copies look for updates in the `repository` named in `package.json`, so change that in a fork, and protect the GitHub account that can publish releases with two-factor authentication. On either platform, test the matching build with an isolated profile and verify a subscription survives restart.

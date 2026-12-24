@@ -2,6 +2,7 @@ name: Windows
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -57,5 +58,36 @@ jobs:
           path: |
             dist/reader-*/*-Setup.exe
             dist/reader-*/*-Windows-x64.zip
+            dist/reader-*/Tidings-Windows-x64.json
             dist/reader-*/*.png
           if-no-files-found: warn
+
+  # Started by hand with "Run workflow". It only prepares a draft: nobody is
+  # offered the update until a person publishes that draft on the Releases page,
+  # which also creates the version tag.
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Tidings-Windows-x64
+          path: package
+      - name: Create a draft release
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "::error::Release v$version already exists. Raise the version in package.json first."
+            exit 1
+          fi
+          mapfile -t files < <(find package -name '*.exe' -o -name '*.zip' -o -name '*.json')
+          test "${#files[@]}" -eq 3
+          gh release create "v$version" "${files[@]}" --draft --target "$GITHUB_SHA" \
+            --title "Tidings $version" --generate-notes

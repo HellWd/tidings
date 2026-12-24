@@ -145,6 +145,7 @@ For supported communities such as V2EX and LINUX DO, Tidings fetches and display
   - **Official Mac downloads** are signed with Developer ID and notarized by Apple. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
 - **Windows**: Run `npm run build` as described below to get a `-Setup.exe` installer and a portable ZIP. For the portable version, extract the ZIP, keep the folder intact and launch `Tidings.exe`. The installer is not code signed, so SmartScreen may warn on first run.
   Closing the window keeps Tidings refreshing in the system tray. Right-click the tray icon to quit. Settings → General can make the close button quit instead, and can turn on new article notifications.
+  Tidings asks GitHub once a day for a new version. It only tells you, and never downloads or installs anything by itself. Settings → About installs an update or turns the check off. The portable version and installations for all users need a manual download.
 
 ### Local Storage, Sync & Network Transparency
 

@@ -2853,6 +2853,15 @@ button[data-tooltip]:not(.read-exit):not(.modal-close) { position: relative; }
 }
 
 .about-card { text-align: left; padding: 20px; }
+#updateStatus .sr-desc.warn { color: var(--danger); }
+.usage-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.usage-btn.primary:hover { color: #fff; filter: brightness(.95); }
+.update-actions { display: flex; gap: 8px; align-self: center; }
+.has-update { position: relative; }
+.has-update::before {
+  content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--brand); pointer-events: none;
+}
 .about-identity { text-align: center; }
 .about-identity p { color: var(--text-2); line-height: 1.7; font-size: 13px; margin: 12px auto 0; max-width: 620px; }
 .about-logo { width: 48px; height: 48px; border-radius: 14px; background: var(--brand); color: #fff; display: grid; place-items: center; margin: 0 auto 10px; font-weight: 800; }

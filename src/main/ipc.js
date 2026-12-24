@@ -141,7 +141,8 @@ function registerIpc(service, hooks = {}) {
     'findInPage', 'clearFindInPage',
     'openBriefReference',
     'openExternal', 'copyText', 'copyFeedDiagnostic', 'copyEntryDiagnostic',
-    'getRecentLogs', 'showLogsInFolder'
+    'getRecentLogs', 'showLogsInFolder',
+    'getUpdateState', 'checkForUpdates', 'downloadUpdate', 'installUpdate', 'openReleasePage'
   ]);
   const entryMutationReadOnlyChannels = new Set(['recordOriginalViewFailure']);
   const handle = (name, fn) => {
@@ -417,6 +418,13 @@ function registerIpc(service, hooks = {}) {
     };
   });
   handle('openExternal', (_event, url) => service.openExternal(url));
+  // Absent where updates are not offered. Progress arrives as tidings:updateState.
+  const updates = hooks.updateService;
+  handle('getUpdateState', () => updates?.state || null);
+  handle('checkForUpdates', () => updates?.check());
+  handle('downloadUpdate', () => updates?.download());
+  handle('installUpdate', () => updates?.install());
+  handle('openReleasePage', () => updates && service.openExternal(updates.releaseUrl));
   handle('copyText', (_event, text) => {
     clipboard.writeText(String(text || ''));
     return { ok: true };

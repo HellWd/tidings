@@ -1,11 +1,12 @@
 {
   "name": "tidings-reader",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local desktop feed reader",
   "author": "fuxiaoai",
   "bugs": {
     "email": "fxapps@163.com"
   },
+  "repository": "github:HellWd/tidings",
   "license": "Apache-2.0",
   "private": true,
   "main": "main.js",

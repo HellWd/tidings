@@ -33,6 +33,7 @@ const { createAutomaticRefreshPump, AUTOMATIC_REFRESH_BATCH_SIZE } = require('./
 const { createMainPerformanceMonitor } = require('./src/main/performance-monitor');
 const { testApiEnabled } = require('./src/main/runtime-mode');
 const { LogService } = require('./src/main/log-service');
+const { UpdateService } = require('./src/main/update-service');
 const { WindowsShell, titleBarOverlay } = require('./src/main/windows-shell');
 const { DEFAULT_SHORTCUTS, matchesSpec } = require('./src/shared/shortcut-utils');
 const {
@@ -61,6 +62,7 @@ const DUE_REFRESH_PUMP_MS = 60 * 1000;
 let dailyRadarScheduler = null;
 let feedNetworkClient = null;
 let windowsShell = null;
+let updateService = null;
 // The first count can arrive before the shell exists.
 let unreadBadge = null;
 let shutdownComplete = false;
@@ -229,6 +231,23 @@ function startWindowsShell() {
   });
   windowsShell.start();
   if (unreadBadge) windowsShell.setUnread(unreadBadge);
+}
+
+function createUpdateService(fetch) {
+  return new UpdateService({
+    version: app.getVersion(),
+    repository: packageJson.repository,
+    fetch,
+    downloadDir: path.join(app.getPath('temp'), 'tidings-update'),
+    onError: (error) => logService.error(error, { phase: 'update' }),
+    onChange: (state) => {
+      service.sendToRendererWindows('tidings:updateState', state);
+      // Announce each version once, however often it is found again.
+      if (state.status !== 'available' || service.data.settings.general.announcedUpdate === state.version) return;
+      service.store.updateSettings({ general: { announcedUpdate: state.version } });
+      windowsShell?.announceUpdate(state.version);
+    }
+  });
 }
 
 function updateTitleBarTheme() {
@@ -488,8 +507,10 @@ if (hasSingleInstanceLock && !quitOnly) app.whenReady().then(async () => {
     refreshTimer = setInterval(() => runAutomaticRefresh('scheduled'), DUE_REFRESH_PUMP_MS);
   };
   buildApplicationMenu();
+  if (process.platform === 'win32') updateService = createUpdateService(outboundFetch);
   registerIpc(service, {
     baseDir: __dirname,
+    updateService,
     logService,
     performanceMonitor,
     onSettingsUpdated: () => {
@@ -501,6 +522,9 @@ if (hasSingleInstanceLock && !quitOnly) app.whenReady().then(async () => {
   });
   if (process.platform === 'win32') {
     startWindowsShell();
+    if (process.env.TIDINGS_DISABLE_AUTO_REFRESH !== '1') {
+      updateService.start({ enabled: () => service.data.settings.general.checkForUpdates });
+    }
     nativeTheme.on('updated', updateTitleBarTheme);
   }
   startupDiagnostics.mark('window-create');
@@ -744,6 +768,7 @@ function prepareShutdownForExit(options = {}) {
     if (powerMonitor?.removeListener) powerMonitor.removeListener('resume', handlePowerResume);
     service?.beginShutdown?.();
     logService.stopMaintenance();
+    updateService?.stop();
     performanceMonitor?.close();
   }
   return requestShutdownAttempt(options);

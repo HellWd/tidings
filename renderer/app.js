@@ -9235,7 +9235,8 @@ function renderSettingsNav() {
   items.forEach((item, index) => {
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = 'set-nav-item' + (item.key === state.settingsTab ? ' active' : '');
+    row.className = 'set-nav-item' + (item.key === state.settingsTab ? ' active' : '')
+      + (item.key === 'about' && updatePending() ? ' has-update' : '');
     row.dataset.settingsTab = item.key;
     row.setAttribute('aria-current', item.key === state.settingsTab ? 'page' : 'false');
     row.innerHTML = `<span class="sni-icon">${esc(platformIcon(item.icon, '🔗'))}</span><span>${esc(item.label)}</span>`;
@@ -10109,8 +10110,48 @@ const SETTINGS_PANES = {
         <div class="set-model-meta">${esc(t('settings.about.version'))} ${esc(settings().about?.version || '1.0.0')} · ${esc(t('settings.about.subtitle'))}</div>
         <p>${esc(t(platformKey('settings.about.copy')))}</p>
       </div>
-    </div>`
+    </div>${state.update ? `
+    <div class="set-row"><span class="sr-icon">↻</span><div class="sr-main" id="updateStatus" role="status">${updateStatusHtml()}</div><div class="update-actions" id="updateActions">${updateActionsHtml()}</div></div>
+    <div class="set-row"><span class="sr-icon">◷</span><div class="sr-main"><div class="sr-title">${esc(t('settings.general.checkForUpdates.title'))}</div><div class="sr-desc">${esc(t('settings.general.checkForUpdates.desc'))}</div></div>${switchHtml(getSetting('general.checkForUpdates') !== false, 'general.checkForUpdates')}</div>` : ''}`
 };
+
+const updatePending = () => ['available', 'downloading', 'ready'].includes(state.update?.status);
+
+function updateStatusHtml() {
+  const { status, version, percent, canInstall, error } = state.update;
+  const key = status === 'available' && !canInstall ? 'manual' : status;
+  const copy = { version, percent };
+  return `<div class="sr-title">${esc(t(`update.${key}.title`, copy))}</div>
+    <div class="sr-desc${error ? ' warn' : ''}">${esc(error ? t(`update.error.${error}`) : t(`update.${key}.desc`, copy))}</div>`;
+}
+
+function updateActionsHtml() {
+  const { status, canInstall } = state.update;
+  const button = (action, primary = false) => `<button class="usage-btn${primary ? ' primary' : ''}" type="button" data-update-action="${action}">${esc(t(`update.action.${action}`))}</button>`;
+  if (status === 'available') return button('notes', !canInstall) + (canInstall ? button('download', true) : '');
+  if (status === 'ready') return button('install', true);
+  return ['idle', 'current'].includes(status) ? button('check') : '';
+}
+
+async function runUpdateAction(action) {
+  const run = {
+    check: api?.checkForUpdates, download: api?.downloadUpdate, install: api?.installUpdate, notes: api?.openReleasePage
+  }[action];
+  try { await run?.(); } catch (error) { toast(errorText(error), 'error'); }
+}
+
+// Progress arrives often, so this only touches the update row and leaves the
+// rest of the settings pane, with any unsaved input, alone.
+function applyUpdateState(next) {
+  const appeared = !state.update && !!next;
+  state.update = next;
+  $('#btnSettings')?.classList.toggle('has-update', updatePending());
+  $('#settingsNav [data-settings-tab="about"]')?.classList.toggle('has-update', updatePending());
+  if (appeared && settingsRenderedTab === 'about') settingsPaneDirty = true;
+  if (!$('#updateStatus') || !next) return;
+  $('#updateStatus').innerHTML = updateStatusHtml();
+  $('#updateActions').innerHTML = updateActionsHtml();
+}
 
 function shortcutLabel(key) {
   return {
@@ -10707,6 +10748,10 @@ async function resetAllShortcuts() {
 function wireSettingsPane() {
   $('#editRadarCustomPrompt')?.addEventListener('click', (event) => openRadarCustomPromptDialog(event.currentTarget));
   $('#btnCustomizeViews')?.addEventListener('click', openViewCustomizer);
+  $('#updateActions')?.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-update-action]')?.dataset.updateAction;
+    if (action) runUpdateAction(action);
+  });
   document.querySelectorAll('[data-shortcut-record]').forEach((button) => {
     const key = button.dataset.shortcutRecord;
     button.addEventListener('click', () => beginShortcutRecording(key));
@@ -11604,6 +11649,8 @@ function wireGlobalEvents() {
   });
   api?.onFeedIconChanged?.(applyFeedIconChanged);
   api?.onOpenFind?.(() => openArticleFind());
+  api?.onUpdateState?.(applyUpdateState);
+  api?.getUpdateState?.().then(applyUpdateState).catch(() => {});
   api?.onShortcutAction?.((action) => runShortcutAction(action));
   api?.onOriginalViewFailed?.((failure) => {
     fallbackOriginalViewToSystemBrowser(failure).catch(() => {});
