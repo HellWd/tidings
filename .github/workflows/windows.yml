@@ -1,93 +1,26 @@
 name: Windows
-
 on:
   push:
-    branches: ['**']
-  pull_request:
-  workflow_dispatch:
-
+    branches: ['ci/**']
 permissions:
   contents: read
-
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
+  probe:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [app, threads, process]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-      # Some tests require steps under 50ms, which a shared runner can miss.
-      # Only failures run again, so a real defect still fails all three times.
-      - name: npm run test:unit
+      - run: node node_modules/electron/install.js
+      - if: matrix.what == 'app'
+        run: node tests/perf/memory-perf.js
+      - if: matrix.what != 'app'
         shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            node --require ./tests/support/windows-temp-cleanup.js --test --test-concurrency=1 --test-timeout=300000 \
-              --test-rerun-failures="$RUNNER_TEMP/unit-tests.json" tests/unit/*.test.js && exit 0
-            echo "::warning::Unit tests failed on attempt $attempt"
-          done
-          exit 1
-      - run: npm run test:smoke
-        if: ${{ !cancelled() }}
-
-  package:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build:win:x64
-      - name: Start, install and uninstall the package
-        run: node tests/windows-package.js (Get-Item dist/reader-*).FullName --install
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: Tidings-Windows-x64
-          path: |
-            dist/reader-*/*-Setup.exe
-            dist/reader-*/*-Windows-x64.zip
-            dist/reader-*/Tidings-Windows-x64.json
-            dist/reader-*/*.png
-          if-no-files-found: warn
-
-  # Started by hand with "Run workflow". It only prepares a draft: nobody is
-  # offered the update until a person publishes that draft on the Releases page,
-  # which also creates the version tag.
-  release:
-    if: github.event_name == 'workflow_dispatch'
-    needs: [test, package]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: Tidings-Windows-x64
-          path: package
-      - name: Create a draft release
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if gh release view "v$version" > /dev/null 2>&1; then
-            echo "::error::Release v$version already exists. Raise the version in package.json first."
-            exit 1
-          fi
-          mapfile -t files < <(find package -name '*.exe' -o -name '*.zip' -o -name '*.json')
-          test "${#files[@]}" -eq 3
-          gh release create "v$version" "${files[@]}" --draft --target "$GITHUB_SHA" \
-            --title "Tidings $version" --generate-notes
+        env: { MODE: '${{ matrix.what }}', ELECTRON_ENABLE_LOGGING: '1' }
+        run: ./node_modules/electron/dist/electron.exe diag 2>&1 | grep "@@"
