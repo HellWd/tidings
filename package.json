@@ -20,6 +20,7 @@
     "test:perf:refresh-soak": "node --expose-gc tests/perf/refresh-soak-perf.js",
     "test:perf:refresh-gate": "node tests/perf/refresh-gate.js",
     "test:perf:switch": "node tests/perf/switch-scale-perf.js",
+    "test:perf:memory": "node tests/perf/memory-perf.js",
     "test:perf:media": "node tests/perf/media-radar-perf.js",
     "test:subscriptions": "node tests/smoke/subscriptions.js",
     "build:mac:arm64": "node build.js arm64",

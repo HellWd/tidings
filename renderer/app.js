@@ -3459,6 +3459,8 @@ function scheduleArticlePrefetch(afterId = '') {
   articlePrefetchTimer = 0;
   const token = articlePrefetchToken += 1;
   api.prefetchEntries([]).catch(() => {});
+  // Nobody reads a window in the tray, and extracting articles takes over 100 MB.
+  if (document.hidden) return;
   if (state.refreshing || isMedia(state.view) || state.showFavorites || state.showRadar || (!state.activeFeedId && !state.activeCategoryId && state.activeAccountId === null)) return;
   articlePrefetchTimer = setTimeout(async () => {
     articlePrefetchTimer = 0;
@@ -11638,6 +11640,7 @@ function wireGlobalEvents() {
   document.addEventListener('keydown', noteInteraction, true);
   document.addEventListener('input', noteInteraction, true);
   document.addEventListener('scroll', noteInteraction, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => scheduleArticlePrefetch(state.activeArticle));
   document.addEventListener('keydown', handleDialogKeyboard, true);
   api?.onTranslationProgress?.(applyTranslationProgress);
   api?.onSummaryStream?.(applySummaryStreamProgress);

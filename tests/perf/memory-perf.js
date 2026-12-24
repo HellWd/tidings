@@ -11,7 +11,7 @@ const { _electron } = require('@playwright/test');
 
 const FEEDS = Number(process.env.TIDINGS_MEMORY_FEEDS || 200);
 const ENTRIES_PER_FEED = Number(process.env.TIDINGS_MEMORY_ENTRIES || 50);
-const IDLE_MS = Number(process.env.TIDINGS_MEMORY_IDLE_MS || 75_000);
+const IDLE_MS = Number(process.env.TIDINGS_MEMORY_IDLE_MS || 90_000);
 const ARTICLES = 30;
 const root = path.resolve(__dirname, '../..');
 const executablePath = process.argv[2] && path.resolve(process.argv[2]);
@@ -126,6 +126,8 @@ async function run() {
       if (process.platform === 'win32') win.close();
       else win.hide();
     });
+    // Playwright makes every page believe it is visible.
+    await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true }));
     await sleep(10_000);
     await report(app, 'window closed');
     nextRound();
@@ -140,24 +142,19 @@ async function run() {
     await report(app, `fetched ${ARTICLES} full articles`);
     await sleep(IDLE_MS);
     await report(app, `articles, then idle ${IDLE_MS / 1000}s`);
-    await app.evaluate(({ BrowserWindow }) => {
-      const req = process.mainModule.require;
-      req('v8').setFlagsFromString('--expose-gc');
-      const gc = req('vm').runInNewContext('gc');
-      gc(); gc();
-      return BrowserWindow.length;
-    });
-    await sleep(3000);
-    await report(app, 'diag: after forced main gc');
-    await app.evaluate(({ app: a, BrowserWindow }) => { a.removeAllListeners('window-all-closed'); a.on('window-all-closed', () => {}); BrowserWindow.getAllWindows()[0].destroy(); });
-    await sleep(10000);
-    await report(app, 'diag: window destroyed');
-    app.process().kill();
+    await app.close();
+    if (process.platform === 'win32') {
+      app = await launch(library, ['--hidden']);
+      await sleep(25_000);
+      await report(app, 'launched at login, in the tray');
+      await app.close();
+    }
   } catch (error) {
     // Print this now: a running app keeps its files locked and would hide it below.
     console.error(error);
     process.exitCode = 1;
     app?.process().kill();
+    setTimeout(() => process.exit(), 10_000).unref();
   } finally {
     server.close();
     server.closeAllConnections();
