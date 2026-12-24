@@ -270,7 +270,7 @@ test('starts parser workers with bounded heaps', serial, async () => {
     const task = pool.run({ url: 'https://example.com/feed' });
     assert.deepEqual(workers[0].options.workerOptions.resourceLimits, {
       maxOldGenerationSizeMb: 512,
-      maxYoungGenerationSizeMb: 128,
+      maxYoungGenerationSizeMb: 48,
       stackSizeMb: 4
     });
     await completeBoundedResult(workers[0], workers[0].messages[0].id, { ok: true });

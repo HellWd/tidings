@@ -19,7 +19,7 @@ const MAX_TOTAL_RESULT_BYTES = 64 * 1024 * 1024;
 const MAX_RESULT_ENTRIES = 10_000;
 const DEFAULT_WORKER_RESOURCE_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 512,
-  maxYoungGenerationSizeMb: 128,
+  maxYoungGenerationSizeMb: 48,
   stackSizeMb: 4
 });
 

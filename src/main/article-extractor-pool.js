@@ -3,7 +3,7 @@ const { Worker } = require('node:worker_threads');
 
 const WORKER_RESOURCE_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 512,
-  maxYoungGenerationSizeMb: 128,
+  maxYoungGenerationSizeMb: 48,
   stackSizeMb: 4
 });
 

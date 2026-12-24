@@ -1631,32 +1631,22 @@ test('extracts full article content from HTML pages', async () => {
   }
 });
 
-test('closes the source article DOM after successful and failed extraction', () => {
-  const url = 'https://example.com/close-article-dom';
+test('extracts articles without opening another jsdom window for each', () => {
+  const extract = (body) => parseReadableArticleSource({ url: 'https://example.com/posts/one', text: body });
+  const words = 'Long article text. '.repeat(15);
+  extract(`<article><h1>First</h1><p>${words}</p></article>`);
   const windowDescriptor = Object.getOwnPropertyDescriptor(JSDOM.prototype, 'window');
-  const observed = new WeakSet();
-  let closed = 0;
+  let windowsRead = 0;
   Object.defineProperty(JSDOM.prototype, 'window', {
     ...windowDescriptor,
-    get() {
-      const window = windowDescriptor.get.call(this);
-      if (window.location.href === url && !observed.has(window)) {
-        observed.add(window);
-        const close = window.close.bind(window);
-        window.close = () => { closed += 1; close(); };
-      }
-      return window;
-    }
+    get() { windowsRead += 1; return windowDescriptor.get.call(this); }
   });
   try {
-    const article = parseReadableArticleSource({
-      url,
-      text: `<article><h1>Full article</h1><p>${'Long article text. '.repeat(15)}</p></article>`
-    });
+    const article = extract(`<article><h1>Second</h1><p>${words}<a href="../two">next</a></p></article>`);
     assert.match(article.text, /Long article text/);
-    assert.equal(closed, 1);
-    assert.throws(() => parseReadableArticleSource({ url, text: '<article><p>short</p></article>' }), /全文提取结果过短/);
-    assert.equal(closed, 2);
+    assert.match(article.contentHtml, /https:\/\/example\.com\/two/);
+    assert.throws(() => extract('<article><p>short</p></article>'), /全文提取结果过短/);
+    assert.equal(windowsRead, 0);
   } finally {
     Object.defineProperty(JSDOM.prototype, 'window', windowDescriptor);
   }

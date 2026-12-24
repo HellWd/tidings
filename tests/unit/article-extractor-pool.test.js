@@ -92,7 +92,7 @@ test('bounds the heap of a real extractor worker', async () => {
   try {
     const task = pool.rebuildCachedBlocks({ contentHtml: '<p>cached article</p>' });
     const limits = pool.workers[0].worker.resourceLimits;
-    assert.equal(limits.maxYoungGenerationSizeMb, 128);
+    assert.equal(limits.maxYoungGenerationSizeMb, 48);
     assert.equal(limits.maxOldGenerationSizeMb, 512);
     assert.equal(limits.stackSizeMb, 4);
     assert.equal((await task).body.length, 1);

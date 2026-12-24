@@ -63,6 +63,13 @@ function assertCleanExit(library, message) {
   assert.equal(state.phase, 'clean-exit', message);
 }
 
+function trayReady(library) {
+  try {
+    const file = path.join(library, 'diagnostics', 'last-runtime-state.json');
+    return ['window-ready', 'steady-state'].includes(JSON.parse(fs.readFileSync(file, 'utf8')).phase);
+  } catch { return false; }
+}
+
 const windowVisible = (app) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
 
 async function checkTitleBar(page) {
@@ -120,10 +127,15 @@ async function checkUpgradeWhileRunning(executable, runSetup) {
   const { _electron } = require('@playwright/test');
   await withLibrary(async (library, env) => {
     const app = await _electron.launch({ executablePath: executable, args: ['--hidden'], env, timeout: 60_000 });
+    const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    await waitFor(() => trayReady(library), 'Tidings did not finish starting');
+    assert.equal(await windows(), 0, '--hidden should start in the tray without a window');
+    assert.equal(spawnSync(executable, [], { env, timeout: 60_000 }).status, 0);
     const page = await app.firstWindow();
-    await page.locator('html[data-platform="win32"]').waitFor({ state: 'attached', timeout: 30_000 });
-    assert.equal(await windowVisible(app), false, '--hidden should start in the tray');
+    await page.locator('html[data-platform="win32"]').waitFor({ timeout: 30_000 });
+    assert.equal(await windows(), 1);
     await page.evaluate(() => window.tidings.updateSettings({ general: { autoLaunch: true } }));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
     const { stdout } = spawnSync('reg', ['query', RUN_KEY, '/v', RUN_VALUE], { encoding: 'utf8' });
     assert.match(stdout, /Tidings\.exe"? --hidden/, 'launch at login should start in the tray');
     const { pid } = app.process();
