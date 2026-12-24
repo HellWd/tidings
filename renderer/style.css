@@ -3634,7 +3634,7 @@ button[data-tooltip]:not(.read-exit):not(.modal-close) { position: relative; }
 .note-editor-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .note-editor-footer [data-note-save] { background: var(--brand); color: #fff; }
 .app.notes-mode { --list-w: clamp(280px, 27vw, 350px); }
-.feeds-title, .feeds-count { white-space: nowrap; }
+.feeds-title { white-space: nowrap; }
 @media (max-width: 1120px) { .notes-mode .feeds-count { display: none; } }
 .notes-tools { flex: none; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
 .notes-tools button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-muted); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
