@@ -205,6 +205,7 @@ function createPoolHarness({
   maxWaiters,
   maxPendingBytes,
   maxPendingBytesPerWorker,
+  idleTimeoutMs,
   createWorker
 } = {}) {
   const workers = [];
@@ -222,7 +223,8 @@ function createPoolHarness({
     maxQueue,
     maxWaiters,
     maxPendingBytes,
-    maxPendingBytesPerWorker
+    maxPendingBytesPerWorker,
+    idleTimeoutMs
   });
   return { pool, workers, FeedParserPool };
 }
@@ -1643,4 +1645,30 @@ test('module pool serializes concurrent close and explicit re-enable', serial, a
   await completeBoundedResult(workers[1], workers[1].messages[0].id, { ok: true });
   assert.deepEqual(await restarted, { ok: true, entries: [] });
   await closeFeedParserPool();
+});
+
+test('ends an idle parser worker and starts one again for the next feed', async () => {
+  const { pool, workers } = createPoolHarness({ idleTimeoutMs: 20 });
+  const fail = (worker) => worker.emit('message', { id: worker.messages.at(-1).id, error: { message: 'bad feed' } });
+  const first = pool.run({ text: 'one' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(workers[0].terminateCalls, 0, 'a busy worker must keep running');
+  fail(workers[0]);
+  await assert.rejects(first, /bad feed/);
+
+  // Work that arrives before the timeout reuses the worker and cancels it.
+  const second = pool.run({ text: 'two' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(workers.length, 1);
+  assert.equal(workers[0].terminateCalls, 0);
+  fail(workers[0]);
+  await assert.rejects(second, /bad feed/);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(workers[0].terminateCalls, 1);
+
+  const third = pool.run({ text: 'three' });
+  assert.equal(workers.length, 2);
+  fail(workers[1]);
+  await assert.rejects(third, /bad feed/);
+  await pool.close();
 });

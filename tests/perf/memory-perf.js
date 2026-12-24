@@ -97,12 +97,13 @@ async function refresh(page) {
 async function run() {
   const { server, originOf, nextRound } = await startServer();
   const library = fs.mkdtempSync(path.join(os.tmpdir(), 'tidings-memory-'));
+  let app = null;
   try {
     const opml = path.join(library, 'feeds.opml');
     fs.writeFileSync(opml, `<?xml version="1.0"?><opml version="2.0"><body><outline text="Local">${Array.from({ length: FEEDS }, (_, feed) => (
       `<outline type="rss" text="Feed ${feed}" xmlUrl="${originOf(feed)}/feed/${feed}"/>`
     )).join('')}</outline></body></opml>`);
-    let app = await launch(library);
+    app = await launch(library);
     let page = await app.firstWindow();
     await page.waitForFunction(() => window.tidings);
     await app.evaluate(({ dialog }, file) => {
@@ -152,10 +153,18 @@ async function run() {
     await sleep(10000);
     await report(app, 'diag: window destroyed');
     app.process().kill();
+  } catch (error) {
+    // Print this now: a running app keeps its files locked and would hide it below.
+    console.error(error);
+    process.exitCode = 1;
+    app?.process().kill();
   } finally {
     server.close();
-    fs.rmSync(library, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    server.closeAllConnections();
+    try { fs.rmSync(library, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); } catch (error) {
+      console.warn(`Left ${library} behind: ${error.code}`);
+    }
   }
 }
 
-run().catch((error) => { console.error(error); process.exitCode = 1; });
+run();
