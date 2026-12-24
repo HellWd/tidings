@@ -5,7 +5,7 @@ const parseSrcset = require('parse-srcset');
 const sanitizeHtml = require('sanitize-html');
 const { stableId } = require('./store');
 const { parseFeedInWorker, acquireFeedParserAdmission } = require('./feed-parser-pool');
-const { parseHtmlDocument } = require('./html-document');
+const { parseHtmlDocument, htmlLinks } = require('./html-document');
 const { parseRetryAfterMs, sanitizeHeaderValue } = require('./feed-refresh-scheduler');
 const {
   explicitFeedRootPolicy,
@@ -556,10 +556,10 @@ async function discoverHtmlIconCandidates(siteUrl = '', timeoutMs = 5000, networ
   try {
     const fetched = await fetchText(siteUrl, { timeoutMs, signal, networkPolicy, maxBytes: HTML_MAX_BYTES, networkClient, fetchImpl });
     if (!/html/i.test(fetched.contentType) && !/<html|<head|<link/i.test(fetched.text)) return [];
-    return [...parseHtmlDocument(fetched.text).querySelectorAll('link[rel][href]')]
-      .map((node) => ({
-        url: safeAbsoluteUrl(node.getAttribute('href') || '', fetched.url),
-        score: iconRelScore(node.getAttribute('rel') || '')
+    return htmlLinks(fetched.text)
+      .map((link) => ({
+        url: safeAbsoluteUrl(link.href, fetched.url),
+        score: iconRelScore(link.rel)
       }))
       .filter((item) => item.url && item.score)
       .sort((a, b) => b.score - a.score)
