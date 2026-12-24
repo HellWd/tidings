@@ -9,6 +9,8 @@ const DEFAULT_QUEUE_CAPACITY = 32;
 const MAX_QUEUE_CAPACITY = 256;
 const MAX_ADMISSION_WAITERS = 256;
 const DEFAULT_CLOSE_TIMEOUT_MS = 1000;
+// A worker holds well over 100 MB after parsing and starts again within a second.
+const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 const DEFAULT_PENDING_BYTES_PER_WORKER = 32 * 1024 * 1024;
 const MAX_PENDING_BYTES = 64 * 1024 * 1024;
 const MAX_RESULT_CHUNK_BYTES = 64 * 1024;
@@ -17,7 +19,7 @@ const MAX_TOTAL_RESULT_BYTES = 64 * 1024 * 1024;
 const MAX_RESULT_ENTRIES = 10_000;
 const DEFAULT_WORKER_RESOURCE_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 512,
-  maxYoungGenerationSizeMb: 128,
+  maxYoungGenerationSizeMb: 48,
   stackSizeMb: 4
 });
 
@@ -117,6 +119,7 @@ class FeedParserPool {
     this.maxQueue = boundedInteger(options.maxQueue, DEFAULT_QUEUE_CAPACITY, MAX_QUEUE_CAPACITY);
     this.maxWaiters = boundedInteger(options.maxWaiters, MAX_ADMISSION_WAITERS, MAX_ADMISSION_WAITERS);
     this.closeTimeoutMs = boundedInteger(options.closeTimeoutMs, DEFAULT_CLOSE_TIMEOUT_MS, 30_000);
+    this.idleTimeoutMs = boundedInteger(options.idleTimeoutMs, DEFAULT_IDLE_TIMEOUT_MS, 3_600_000);
     const slotCount = boundedInteger(size, 1, MAX_POOL_SIZE);
     this.maxPendingBytesPerWorker = boundedInteger(
       options.maxPendingBytesPerWorker,
@@ -128,7 +131,7 @@ class FeedParserPool {
       this.maxPendingBytesPerWorker * slotCount,
       MAX_PENDING_BYTES
     );
-    this.slots = Array.from({ length: slotCount }, () => ({ worker: null, task: null }));
+    this.slots = Array.from({ length: slotCount }, () => ({ worker: null, task: null, idleTimer: null }));
   }
 
   byteLimitFor(maxConcurrency) {
@@ -601,6 +604,18 @@ class FeedParserPool {
       this.replaceWorker(slot, unrefError, worker);
     }
     this.dispatch();
+    if (slot.worker && !slot.task) this.retireWhenIdle(slot);
+  }
+
+  retireWhenIdle(slot) {
+    clearTimeout(slot.idleTimer);
+    slot.idleTimer = setTimeout(() => {
+      if (slot.task || !slot.worker) return;
+      const worker = slot.worker;
+      slot.worker = null;
+      terminateWorker(worker).catch(() => {});
+    }, this.idleTimeoutMs);
+    slot.idleTimer.unref?.();
   }
 
   replaceWorker(slot, error, expectedWorker = slot.worker) {
@@ -646,6 +661,7 @@ class FeedParserPool {
           while ((task = this.queue.shift())?.settled) task = null;
           if (!task) continue;
           madeProgress = true;
+          clearTimeout(slot.idleTimer);
           slot.task = task;
           task.slot = slot;
           try {
@@ -683,6 +699,7 @@ class FeedParserPool {
     const terminations = this.slots.map((slot) => {
       const worker = slot.worker;
       const task = slot.task;
+      clearTimeout(slot.idleTimer);
       slot.worker = null;
       slot.task = null;
       if (task) {

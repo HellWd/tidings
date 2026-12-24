@@ -140,6 +140,11 @@ async function buildWindows(arch) {
   } else run('unzip', ['-q', archive, '-d', bundle]);
   const executable = path.join(bundle, 'Tidings.exe');
   fs.renameSync(path.join(bundle, 'electron.exe'), executable);
+  // Electron ships 55 translations of its own few texts. Keep the languages Tidings
+  // speaks; Windows falls back to English for the others.
+  for (const name of fs.readdirSync(path.join(bundle, 'locales'))) {
+    if (!/^(de|en|es|fr|ja|ko|pt|zh)\b/.test(name)) fs.unlinkSync(path.join(bundle, 'locales', name));
+  }
   installApp(path.join(bundle, 'resources'));
   await brandWindowsExecutable(executable);
 

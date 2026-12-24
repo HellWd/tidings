@@ -208,6 +208,8 @@ function usesDarkTheme() {
 
 function showMainWindow() {
   const win = BrowserWindow.getAllWindows()[0];
+  // Launch at login starts without a window. The shell exists once one can open.
+  if (!win && windowsShell && !shutdownRequested) createWindow();
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show();
@@ -257,10 +259,9 @@ function updateTitleBarTheme() {
   }
 }
 
-function createWindow({ hidden = false } = {}) {
+function createWindow() {
   const darkBackground = usesDarkTheme();
   const win = new BrowserWindow({
-    show: !hidden,
     width: 1280,
     height: 800,
     minWidth: 900,
@@ -528,8 +529,9 @@ if (hasSingleInstanceLock && !quitOnly) app.whenReady().then(async () => {
     nativeTheme.on('updated', updateTitleBarTheme);
   }
   startupDiagnostics.mark('window-create');
-  // Launch at login passes --hidden. Without the tray to reopen it, show the window.
-  createWindow({ hidden: process.argv.includes('--hidden') && windowsShell?.hidesOnClose === true });
+  // Launch at login passes --hidden: open no window until the tray asks for one.
+  // Without the tray nothing could open it later, so open it now.
+  if (!process.argv.includes('--hidden') || windowsShell?.hidesOnClose !== true) createWindow();
   startupDiagnostics.mark('window-ready');
   let startupRefresh = Promise.resolve();
   if (process.env.TIDINGS_DISABLE_AUTO_REFRESH !== '1') {

@@ -13,6 +13,7 @@ const MAX_BODY_BYTES = 64 * 1024 * 1024;
 const DEFAULT_PROXY_CHUNK_BYTES = 64 * 1024;
 const MAX_PROXY_CHUNK_BYTES = 256 * 1024;
 const DEFAULT_CLOSE_TIMEOUT_MS = 1_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 30_000;
 const RESPONSE_HEADER_NAMES = new Set([
   'cache-control',
   'content-encoding',
@@ -193,6 +194,8 @@ class FeedNetworkClient {
       MAX_PROXY_CHUNK_BYTES
     );
     this.closeTimeoutMs = boundedInteger(options.closeTimeoutMs, DEFAULT_CLOSE_TIMEOUT_MS, 30_000);
+    this.idleTimeoutMs = boundedInteger(options.idleTimeoutMs, DEFAULT_IDLE_TIMEOUT_MS, 3_600_000);
+    this.idleTimer = null;
     this.worker = null;
     this.workerGeneration = 0;
     this.nextRequestId = 1;
@@ -296,6 +299,7 @@ class FeedNetworkClient {
     if (task.settled) return;
     let worker;
     try {
+      clearTimeout(this.idleTimer);
       worker = this.ensureWorker();
       worker.ref?.();
       task.worker = worker;
@@ -325,7 +329,22 @@ class FeedNetworkClient {
       task.parserAdmission = null;
       task.resolve({ ...result, parserAdmission });
     }
-    if (!this.pending.size) this.worker?.unref?.();
+    if (!this.pending.size) {
+      this.worker?.unref?.();
+      this.retireWhenIdle();
+    }
+  }
+
+  retireWhenIdle() {
+    clearTimeout(this.idleTimer);
+    if (this.closed) return;
+    this.idleTimer = setTimeout(() => {
+      if (this.pending.size || !this.worker) return;
+      const worker = this.worker;
+      this.worker = null;
+      Promise.resolve(worker.terminate?.()).catch(() => {});
+    }, this.idleTimeoutMs);
+    this.idleTimer.unref?.();
   }
 
   cancelTask(task, error) {
@@ -699,6 +718,7 @@ class FeedNetworkClient {
   close() {
     if (this.closePromise) return this.closePromise;
     this.closed = true;
+    clearTimeout(this.idleTimer);
     const error = closedError();
     const worker = this.worker;
     this.worker = null;

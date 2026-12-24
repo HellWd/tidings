@@ -3,7 +3,6 @@ const path = require('path');
 const crypto = require('crypto');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { JSDOM } = require('jsdom');
 let electron = {};
 try {
   const loaded = require('electron');
@@ -26,6 +25,7 @@ const { testApiEnabled } = require('./runtime-mode');
 const { replaceFile, replaceFileSync } = require('./replace-file');
 const { platformCapabilities } = require('../shared/platform-capabilities');
 const { ArticleExtractorPool } = require('./article-extractor-pool');
+const { parseHtmlDocument } = require('./html-document');
 const { parseFeedUrl, fetchReadableArticle, fetchImageDataUrl, textExcerpt, resolveFeedInput, resolveFeedIcon, isValidIconDataUrl, contentBlocks, normalizeAssetUrl, hasEscapedFeedHtmlStructure, normalizeFeedHtml, isEscapedImagePlaceholder, isNaturalLanguagePreText, isUnsupportedWechatOpenBlock, readableTextFromHtml, plainTextExcerptFromHtml, isIntentionallyBodylessEntry } = require('./feed-service');
 const {
   conditionalFeedHeaders,
@@ -4438,7 +4438,7 @@ function exportFormatLabel(format) {
 function htmlToMarkdown(html = '', fallback = '') {
   if (!html) return markdownEscape(fallback);
   try {
-    const root = new JSDOM(`<main>${html}</main>`).window.document.querySelector('main');
+    const root = parseHtmlDocument(`<main>${html}</main>`).querySelector('main');
     const inline = (node) => {
       if (node.nodeType === 3) return String(node.textContent || '').replace(/\s+/g, ' ');
       if (node.nodeType !== 1) return '';

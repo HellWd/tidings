@@ -53,13 +53,46 @@ test('starts extractor workers only for active articles', async () => {
   assert.equal(workers[1].terminated, true);
 });
 
+test('ends idle workers and starts one again for the next article', async () => {
+  const workers = [];
+  const pool = new ArticleExtractorPool({
+    size: 2,
+    idleTimeoutMs: 20,
+    sourceFetcher: async (url) => {
+      if (url.endsWith('/broken')) throw new Error('offline');
+      return { url };
+    },
+    workerFactory: () => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker;
+    }
+  });
+  const slow = pool.run('https://example.com/slow');
+  await assert.rejects(pool.run('https://example.com/broken'), /offline/);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(workers[1].terminated, true, 'a worker whose download failed is idle too');
+  assert.equal(workers[0].terminated, undefined, 'a busy worker must keep running');
+  workers[0].emit('message', { id: workers[0].messages[0].id, result: { title: 'slow' } });
+  assert.deepEqual(await slow, { title: 'slow' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(workers[0].terminated, true);
+
+  const next = pool.run('https://example.com/next');
+  assert.equal(workers.length, 3);
+  await new Promise((resolve) => setImmediate(resolve));
+  workers[2].emit('message', { id: workers[2].messages[0].id, result: { title: 'next' } });
+  assert.deepEqual(await next, { title: 'next' });
+  await pool.close();
+});
+
 test('bounds the heap of a real extractor worker', async () => {
   const pool = new ArticleExtractorPool({ size: 1 });
   assert.equal(pool.workers[0], null);
   try {
     const task = pool.rebuildCachedBlocks({ contentHtml: '<p>cached article</p>' });
     const limits = pool.workers[0].worker.resourceLimits;
-    assert.equal(limits.maxYoungGenerationSizeMb, 128);
+    assert.equal(limits.maxYoungGenerationSizeMb, 48);
     assert.equal(limits.maxOldGenerationSizeMb, 512);
     assert.equal(limits.stackSizeMb, 4);
     assert.equal((await task).body.length, 1);

@@ -3,9 +3,12 @@ const { Worker } = require('node:worker_threads');
 
 const WORKER_RESOURCE_LIMITS = Object.freeze({
   maxOldGenerationSizeMb: 512,
-  maxYoungGenerationSizeMb: 128,
+  maxYoungGenerationSizeMb: 48,
   stackSizeMb: 4
 });
+
+// Longer than the feed parser's, so opening one article after another stays quick.
+const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
 
 class ArticleExtractorPool {
   constructor(options = {}) {
@@ -20,11 +23,12 @@ class ArticleExtractorPool {
     this.sourceFetcher = typeof options.sourceFetcher === 'function'
       ? options.sourceFetcher
       : (url, fetchOptions) => require('./feed-service').fetchReadableArticleSource(url, fetchOptions);
+    this.idleTimeoutMs = Math.max(1, Number(options.idleTimeoutMs) || DEFAULT_IDLE_TIMEOUT_MS);
     this.workers = Array.from({ length: Math.max(1, Number(options.size) || 3) }, () => null);
   }
 
   createWorker() {
-    const state = { worker: this.workerFactory(), busy: false, task: null, failed: false };
+    const state = { worker: this.workerFactory(), busy: false, task: null, failed: false, idleTimer: null };
     state.worker.on('message', (message) => {
       if (state.failed || this.closed) return;
       const task = state.task;
@@ -34,6 +38,7 @@ class ArticleExtractorPool {
       if (message.error) task.reject(new Error(message.error));
       else task.resolve(message.result);
       this.dispatch();
+      this.retireWhenIdle(state);
     });
     state.worker.once('error', (error) => this.handleWorkerFailure(state, error));
     state.worker.once('exit', (code) => {
@@ -45,9 +50,18 @@ class ArticleExtractorPool {
     return state;
   }
 
+  // An idle worker keeps the memory of the largest page it read.
+  retireWhenIdle(state) {
+    clearTimeout(state.idleTimer);
+    if (this.closed || state.failed || state.busy) return;
+    state.idleTimer = setTimeout(() => this.handleWorkerFailure(state), this.idleTimeoutMs);
+    state.idleTimer.unref?.();
+  }
+
   handleWorkerFailure(state, error) {
     if (!state || state.failed || this.closed) return;
     state.failed = true;
+    clearTimeout(state.idleTimer);
     const task = state.task;
     state.busy = false;
     state.task = null;
@@ -93,6 +107,7 @@ class ArticleExtractorPool {
         }
       }
       const task = this.queue.shift();
+      clearTimeout(state.idleTimer);
       state.busy = true;
       state.task = task;
       Promise.resolve()
@@ -112,7 +127,10 @@ class ArticleExtractorPool {
           state.busy = false;
           state.task = null;
           task.reject(error instanceof Error ? error : new Error(String(error || 'Article fetch failed')));
-          queueMicrotask(() => this.dispatch());
+          queueMicrotask(() => {
+            this.dispatch();
+            this.retireWhenIdle(state);
+          });
         });
     }
   }
@@ -124,6 +142,7 @@ class ArticleExtractorPool {
     for (const task of this.queue.splice(0)) task.reject(error);
     await Promise.allSettled(this.workers.map(async (state) => {
       if (!state) return;
+      clearTimeout(state.idleTimer);
       state.task?.reject(error);
       state.task = null;
       state.busy = false;

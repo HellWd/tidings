@@ -613,3 +613,33 @@ test('timeout and close reject requests, clear state and bound worker terminatio
     (error) => error.code === 'FEED_NETWORK_CLIENT_CLOSED'
   );
 });
+
+test('ends an idle network worker and starts one again for the next request', serial, async () => {
+  const workers = [];
+  const client = new FeedNetworkClient({
+    idleTimeoutMs: 20,
+    workerFactory: () => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker;
+    }
+  });
+  const finish = (worker) => worker.emit('message', {
+    type: 'result', id: worker.messages.at(-1).id, result: { body: new ArrayBuffer(1) }
+  });
+  try {
+    const first = client.fetchBounded({ url: 'https://example.com/one' });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(workers[0].terminateCalls, 0, 'a busy worker must keep running');
+    finish(workers[0]);
+    await first;
+    await waitFor(() => workers[0].terminateCalls === 1);
+
+    const second = client.fetchBounded({ url: 'https://example.com/two' });
+    assert.equal(workers.length, 2);
+    finish(workers[1]);
+    await second;
+  } finally {
+    await client.close();
+  }
+});

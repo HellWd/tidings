@@ -1,4 +1,4 @@
-const { JSDOM } = require('jsdom');
+const { parseHtmlDocument } = require('./html-document');
 const { contentBlocks, extractImages, fetchText, parseFeedUrl, readableTextFromHtml } = require('./feed-service');
 
 const linuxDoJsonTasks = new Map();
@@ -41,8 +41,7 @@ function parseNumber(text = '', pattern) {
 
 function parseForumComments(source, html, options = {}) {
   const maxComments = Math.max(1, Math.min(Number(options.maxComments) || 15, 30));
-  const dom = new JSDOM(html || '');
-  const { document } = dom.window;
+  const document = parseHtmlDocument(html || '');
   if (source === 'hackernews') {
     const subtext = compactText(document.querySelector('.subtext, .subline')?.textContent || '');
     return {
@@ -112,8 +111,7 @@ function commentFromHtml({ source, id, floor, author, publishedAt, html, baseUrl
 }
 
 function parseV2exThreadComments(html, options = {}) {
-  const dom = new JSDOM(html || '');
-  const { document } = dom.window;
+  const document = parseHtmlDocument(html || '');
   const baseUrl = options.baseUrl || '';
   return Array.from(document.querySelectorAll('.cell[id^="r_"], .cell[id^="reply"]'))
     .map((cell, index) => {

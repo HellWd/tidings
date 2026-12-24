@@ -643,7 +643,7 @@ test('main process explicitly enables worker-owned entry storage before awaiting
   assert.equal(mainSource.includes('useEntryStorageWorker: true'), true);
   assert.equal(mainSource.includes('await service.init();'), true);
   assert.equal(mainSource.indexOf('await service.init();') < mainSource.indexOf('registerIpc(service, {'), true);
-  assert.equal(mainSource.indexOf('await service.init();') < mainSource.indexOf('createWindow();'), true);
+  assert.equal(mainSource.indexOf('await service.init();') < mainSource.lastIndexOf('createWindow();'), true);
   assert.equal(mainSource.indexOf('await service.init();') < mainSource.indexOf('if (shutdownRequested) return;', mainSource.indexOf('await service.init();')), true);
   assert.equal(mainSource.includes('dailyRadarScheduler.startAfter(startupRefresh);'), true);
 });
