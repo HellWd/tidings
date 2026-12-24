@@ -95,10 +95,36 @@ html, body {
 .titlebar { height: 30px; -webkit-app-region: drag; flex: none; }
 [data-platform="darwin"] .titlebar { height: 44px; }
 [data-platform="win32"] .titlebar { display: none; }
-/* No title bar spacer here, so leave room for the unread badges above the tabs. */
-[data-platform="win32"] .view-tabs { padding-top: 10px; }
+/* Windows draws its own buttons over the right end of this strip. Its height
+   matches TITLE_BAR_HEIGHT in windows-shell.js. */
+.window-titlebar { display: none; }
+[data-platform="win32"] { --window-titlebar-h: 32px; }
+[data-platform="win32"] .window-titlebar {
+  display: flex; align-items: center; height: var(--window-titlebar-h); padding: 0 14px;
+  font-size: 12px; color: var(--text-3); background: var(--bg);
+  -webkit-app-region: drag;
+}
+[data-platform="win32"] .app { height: calc(100vh - var(--window-titlebar-h)); }
+[data-platform="win32"] .list,
+[data-platform="win32"] .content { border-top: 1px solid var(--border-soft); }
+/* Leave room for the unread badges above the tabs. */
+[data-platform="win32"] .view-tabs { padding-top: 6px; }
 [data-platform="win32"] .list-head,
-[data-platform="win32"] .content-head { -webkit-app-region: no-drag; }
+[data-platform="win32"] .content-head,
+[data-platform="win32"] .media-head { -webkit-app-region: no-drag; }
+[data-platform="win32"] .app.reading .read-exit { top: calc(var(--window-titlebar-h) + 11px); }
+[data-platform="win32"] .image-viewer-dialog { height: calc(100% - var(--window-titlebar-h)); top: var(--window-titlebar-h); }
+/* Segoe UI has no Chinese, Japanese or Korean glyphs. Name the UI variants of
+   the system fonts, whose line spacing suits small text. */
+[data-platform="win32"], [data-platform="win32"] body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+[data-platform="win32"]:lang(ja), [data-platform="win32"]:lang(ja) body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", sans-serif;
+}
+[data-platform="win32"]:lang(ko), [data-platform="win32"]:lang(ko) body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+}
 
 /* horizontal view tabs */
 .view-tabs {
@@ -3608,7 +3634,7 @@ button[data-tooltip]:not(.read-exit):not(.modal-close) { position: relative; }
 .note-editor-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .note-editor-footer [data-note-save] { background: var(--brand); color: #fff; }
 .app.notes-mode { --list-w: clamp(280px, 27vw, 350px); }
-.notes-mode .feeds-title { white-space: nowrap; }
+.feeds-title, .feeds-count { white-space: nowrap; }
 @media (max-width: 1120px) { .notes-mode .feeds-count { display: none; } }
 .notes-tools { flex: none; padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
 .notes-tools button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-muted); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }

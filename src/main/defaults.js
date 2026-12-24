@@ -32,6 +32,8 @@ function normalizeUiLocale(locale = '') {
 const DEFAULT_SETTINGS = {
   general: {
     autoLaunch: false,
+    closeToTray: true,
+    notifyNewArticles: false,
     language: 'zh-CN',
     hideRead: false,
     startupUnreadOnly: false,

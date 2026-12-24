@@ -144,6 +144,7 @@ For supported communities such as V2EX and LINUX DO, Tidings fetches and display
 - **macOS (12 or later)**: Open **Apple menu → About This Mac**. Download [Apple Silicon (arm64)](https://tidings.info/download/macos?arch=arm64) for M-series chips or [Intel (x64)](https://tidings.info/download/macos?arch=x64) for Intel processors. Unzip the archive and drag `Tidings.app` into **Applications**.
   - **Official Mac downloads** are signed with Developer ID and notarized by Apple. Verify checksums against [GitHub Releases & SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest), or build locally from source below.
 - **Windows**: Run `npm run build` as described below to get a `-Setup.exe` installer and a portable ZIP. For the portable version, extract the ZIP, keep the folder intact and launch `Tidings.exe`. The installer is not code signed, so SmartScreen may warn on first run.
+  Closing the window keeps Tidings refreshing in the system tray. Right-click the tray icon to quit. Settings → General can make the close button quit instead, and can turn on new article notifications.
 
 ### Local Storage, Sync & Network Transparency
 

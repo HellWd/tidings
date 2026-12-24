@@ -13,6 +13,6 @@ test('exposes macOS-only capabilities without weakening Windows boundaries', () 
     os: 'win32',
     isMac: false,
     isWindows: true,
-    dockBadge: false
+    dockBadge: true
   });
 });

@@ -146,6 +146,7 @@ YouTube、B 站等视频源自动以封面卡片呈现，视觉类与摄影订�
 - **macOS（12 及以上）**：点击左上角苹果菜单 →「关于本机」，M 系列芯片下载 [Apple 芯片版（arm64）](https://tidings.info/download/macos?arch=arm64)，Intel 处理器下载 [Intel 版（x64）](https://tidings.info/download/macos?arch=x64)。解压 ZIP 后将 `Tidings.app` 拖入「应用程序」即可。
   - **官方安装包**已使用 Developer ID 签名并通过 Apple 公证。你可以通过 [GitHub Releases 与 SHA256SUMS](https://github.com/fuxiaoai/tidings/releases/latest) 核对文件校验值，或者按下方指南从源码自行构建。
 - **Windows**：按下方「本地运行与源码构建」执行 `npm run build`，得到安装程序 `-Setup.exe` 和免安装 ZIP。免安装版请解压后保留整个目录，运行其中的 `Tidings.exe`。安装程序没有代码签名，首次运行时 SmartScreen 可能会提示。
+  关闭窗口后 Tidings 会留在系统托盘继续刷新，右键托盘图标可退出；在「设置 → 通用」可以改为直接退出，也可以打开新文章通知。
 
 ### 本地存储、同步与网络说明
 

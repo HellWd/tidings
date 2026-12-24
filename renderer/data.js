@@ -48,6 +48,8 @@ const DATA = {
   settings: {
     general: {
       autoLaunch: false,
+      closeToTray: true,
+      notifyNewArticles: false,
       language: 'zh-CN',
       hideRead: false,
       startupUnreadOnly: false,

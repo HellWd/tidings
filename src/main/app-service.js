@@ -5254,6 +5254,7 @@ class TidingsService {
     this.onAutomaticRefreshScheduleChanged = typeof options.onAutomaticRefreshScheduleChanged === 'function'
       ? options.onAutomaticRefreshScheduleChanged
       : null;
+    this.onUnreadBadge = typeof options.onUnreadBadge === 'function' ? options.onUnreadBadge : null;
     this.imageUserAgent = String(options.imageUserAgent || '');
     this.networkFetch = options.networkFetch;
     this.feedNetworkClient = options.feedNetworkClient || null;
@@ -5537,6 +5538,10 @@ class TidingsService {
   applyDockBadgeState(badge) {
     if (!app) return;
     if (!this.platformCapabilities.dockBadge) return;
+    if (this.platformCapabilities.isWindows) {
+      this.onUnreadBadge?.(badge);
+      return badge;
+    }
     if (typeof app.setBadgeCount === 'function') app.setBadgeCount(badge.badgeCount);
     if (app.dock?.setBadge) app.dock.setBadge(badge.label);
     if (badge.icon !== this.dockIconVariant && app.dock?.setIcon && nativeImage?.createFromPath) {
@@ -9473,7 +9478,10 @@ class TidingsService {
     const settings = this.store.updateSettings(preservedPatch);
     if (app && previousAutoLaunch !== !!settings.general.autoLaunch) {
       try {
-        app.setLoginItemSettings({ openAtLogin: !!settings.general.autoLaunch });
+        app.setLoginItemSettings({
+          openAtLogin: !!settings.general.autoLaunch,
+          ...(this.platformCapabilities.isWindows ? { args: ['--hidden'] } : {})
+        });
       } catch {}
     }
     this.updateDockBadge();

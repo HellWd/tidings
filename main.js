@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, protocol, powerMonitor, session, dialog, clipboard, nativeTheme, crashReporter } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, protocol, powerMonitor, session, dialog, clipboard, nativeImage, nativeTheme, crashReporter } = require('electron');
 const path = require('path');
 const packageJson = require('./package.json');
 const { StartupDiagnostics } = require('./src/main/startup-diagnostics');
@@ -33,6 +33,7 @@ const { createAutomaticRefreshPump, AUTOMATIC_REFRESH_BATCH_SIZE } = require('./
 const { createMainPerformanceMonitor } = require('./src/main/performance-monitor');
 const { testApiEnabled } = require('./src/main/runtime-mode');
 const { LogService } = require('./src/main/log-service');
+const { WindowsShell, titleBarOverlay } = require('./src/main/windows-shell');
 const { DEFAULT_SHORTCUTS, matchesSpec } = require('./src/shared/shortcut-utils');
 const {
   isExternalHttpUrl,
@@ -59,6 +60,9 @@ const STARTUP_REFRESH_DELAY_MS = 4000;
 const DUE_REFRESH_PUMP_MS = 60 * 1000;
 let dailyRadarScheduler = null;
 let feedNetworkClient = null;
+let windowsShell = null;
+// The first count can arrive before the shell exists.
+let unreadBadge = null;
 let shutdownComplete = false;
 let shutdownRequested = false;
 const allowTestApi = testApiEnabled(process.env, { isPackaged: app.isPackaged === true });
@@ -194,16 +198,56 @@ function buildApplicationMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createWindow() {
+function usesDarkTheme() {
   const themePreference = service?.data?.settings?.appearance?.theme || 'system';
-  const darkBackground = themePreference === 'dark'
-    || (themePreference === 'system' && nativeTheme?.shouldUseDarkColors);
+  return themePreference === 'dark'
+    || (themePreference === 'system' && !!nativeTheme?.shouldUseDarkColors);
+}
+
+function showMainWindow() {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function startWindowsShell() {
+  windowsShell = new WindowsShell({
+    Tray,
+    Menu,
+    nativeImage,
+    getSettings: () => service.data.settings,
+    isQuitting: () => shutdownRequested,
+    onOpen: showMainWindow,
+    onQuit: () => app.quit(),
+    onRefresh: () => {
+      service.refreshAll({ fetchSubtitles: false, fetchIcon: false, source: 'manual' })
+        .catch((error) => service.reportBackgroundError(error, { phase: 'tray-refresh' }));
+    },
+    onHintShown: () => service.store.updateSettings({ general: { trayHintShown: true } })
+  });
+  windowsShell.start();
+  if (unreadBadge) windowsShell.setUnread(unreadBadge);
+}
+
+function updateTitleBarTheme() {
+  if (process.platform !== 'win32') return;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.setTitleBarOverlay(titleBarOverlay(usesDarkTheme()));
+  }
+}
+
+function createWindow({ hidden = false } = {}) {
+  const darkBackground = usesDarkTheme();
   const win = new BrowserWindow({
+    show: !hidden,
     width: 1280,
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    titleBarStyle: { darwin: 'hiddenInset', win32: 'hidden' }[process.platform] || 'default',
+    ...(process.platform === 'win32' ? { titleBarOverlay: titleBarOverlay(darkBackground) } : {}),
     autoHideMenuBar: process.platform === 'win32',
     backgroundColor: darkBackground ? '#161616' : '#f7f7f7',
     webPreferences: {
@@ -219,6 +263,7 @@ function createWindow() {
     }
   });
   win.on('focus', () => service?.signalForegroundActivity?.());
+  windowsShell?.attachWindow(win);
 
   const storedWebviewTarget = (value) => matchesStoredWebviewUrl(value, service.data.entries);
   const pendingWebviewTargets = new WeakMap();
@@ -339,18 +384,19 @@ function createWindow() {
 const allowParallelTestInstances = process.env.TIDINGS_ENABLE_TEST_API === '1' && !app.isPackaged;
 const hasSingleInstanceLock = allowParallelTestInstances || app.requestSingleInstanceLock();
 
-if (!hasSingleInstanceLock) app.quit();
+// The Windows installer passes --quit to end a running copy without losing data.
+// With nothing running there is nothing to do, so this must not open the app.
+const quitOnly = process.argv.includes('--quit');
+
+if (!hasSingleInstanceLock || quitOnly) app.quit();
 else startupDiagnostics.start();
 
-app.on('second-instance', () => {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win || win.isDestroyed()) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  win.focus();
+app.on('second-instance', (_event, argv = []) => {
+  if (argv.includes('--quit')) app.quit();
+  else if (!argv.includes('--hidden')) showMainWindow();
 });
 
-if (hasSingleInstanceLock) app.whenReady().then(async () => {
+if (hasSingleInstanceLock && !quitOnly) app.whenReady().then(async () => {
   startupDiagnostics.mark('app-ready');
   const proxySession = session.fromPartition('tidings-system-proxy');
   const loggedResponseHeaders = new Set();
@@ -385,6 +431,10 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
     feedNetworkClient,
     onStartupPhase: (phase) => startupDiagnostics.mark(phase),
     onEntryLoadRecovery: (count) => startupDiagnostics.recordEntryLoadRecovery(count),
+    onUnreadBadge: (badge) => {
+      unreadBadge = badge;
+      windowsShell?.setUnread(badge);
+    },
     onAutomaticRefreshScheduleChanged: () => automaticRefreshWake?.(),
     useEntryStorageWorker: true
   });
@@ -414,7 +464,10 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
       excludeAccountIds,
       automaticBatchSize
     }),
-    onFinish: ({ context }) => service.finishAutomaticRefreshOperation(context)
+    onFinish: async ({ context, results }) => {
+      await service.finishAutomaticRefreshOperation(context);
+      windowsShell?.reportRefresh(results);
+    }
   });
   const runAutomaticRefresh = (source, options = {}) => {
     if (shutdownRequested || process.env.TIDINGS_DISABLE_AUTO_REFRESH === '1' || !automaticRefreshPump) {
@@ -442,10 +495,17 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
     onSettingsUpdated: () => {
       dailyRadarScheduler?.reschedule();
       buildApplicationMenu();
+      windowsShell?.refreshLabels();
+      updateTitleBarTheme();
     }
   });
+  if (process.platform === 'win32') {
+    startWindowsShell();
+    nativeTheme.on('updated', updateTitleBarTheme);
+  }
   startupDiagnostics.mark('window-create');
-  createWindow();
+  // Launch at login passes --hidden. Without the tray to reopen it, show the window.
+  createWindow({ hidden: process.argv.includes('--hidden') && windowsShell?.hidesOnClose === true });
   startupDiagnostics.mark('window-ready');
   let startupRefresh = Promise.resolve();
   if (process.env.TIDINGS_DISABLE_AUTO_REFRESH !== '1') {
@@ -701,6 +761,7 @@ app.on('before-quit', (event) => {
       return handleFatalError(error, 'shutdown:durability');
     }
     shutdownComplete = true;
+    windowsShell?.stop();
     startupDiagnostics.stop();
     app.quit();
   }, (error) => {

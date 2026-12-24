@@ -45,7 +45,9 @@ src/main/article-extractor-worker.js
 src/main/assets/dock-icon.png
 src/main/assets/dock-unread-dot.png
 src/main/assets/icon.png
+src/main/assets/taskbar-badges.png
 src/main/assets/tidings-top200.opml
+src/main/assets/tray.ico
 src/main/brief-service.js
 src/main/config-package.js
 src/main/daily-radar-scheduler.js
@@ -87,6 +89,7 @@ src/main/startup-diagnostics.js
 src/main/store.js
 src/main/sync-account-service.js
 src/main/window-security.js
+src/main/windows-shell.js
 src/shared/ai-endpoint-policy.js
 src/shared/note-anchor.js
 src/shared/platform-capabilities.js

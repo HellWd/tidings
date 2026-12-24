@@ -70,7 +70,7 @@ library="$(mktemp -d)"
 TIDINGS_DATA_DIR="$library" ./Tidings.app/Contents/MacOS/Tidings
 ```
 
-Windows 可以先运行 `node tests/windows-package.js dist/reader-XXXXXX`，核对应用文件、版本信息和图标，并实际启动两次。加上 `--install` 还会检查安装和卸载，这会替换当前用户已安装的 Tidings，请只在测试机或 CI 上使用。推送到 GitHub 后，[Windows 工作流](.github/workflows/windows.yml)会自动执行这些检查，并在运行页面提供安装包下载。
+Windows 可以先运行 `node tests/windows-package.js dist/reader-XXXXXX`，核对应用文件、版本信息和图标，并实际启动两次，确认窗口按钮、收起到托盘和重新打开都正常。加上 `--install` 还会检查安装、运行中升级和卸载，这会替换当前用户已安装的 Tidings，请只在测试机或 CI 上使用。推送到 GitHub 后，[Windows 工作流](.github/workflows/windows.yml)会自动执行这些检查，并在运行页面提供安装包下载。
 
 Windows 在第 2 步设置了临时目录的 PowerShell 中进入打包后的 `Tidings` 文件夹，运行 `.\Tidings.exe`，重启时复用该终端。
 

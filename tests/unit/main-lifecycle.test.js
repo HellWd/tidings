@@ -129,7 +129,7 @@ test('Windows removes the native Electron menu bar without changing other platfo
 
 test('main process injects one feed network client backed by the shared Electron session transport', () => {
   const startup = mainSource.slice(
-    mainSource.indexOf('if (hasSingleInstanceLock) app.whenReady()'),
+    mainSource.indexOf('if (hasSingleInstanceLock && !quitOnly) app.whenReady()'),
     mainSource.indexOf("}).catch((error) => handleFatalError(error, 'startup'));")
   );
   const sessionAt = startup.indexOf("session.fromPartition('tidings-system-proxy')");
@@ -654,7 +654,7 @@ test('main process uses one bounded automatic refresh pump for startup and sched
   assert.equal(mainSource.includes('onStart: ({ source }) => service.beginAutomaticRefreshOperation({'), true);
   assert.equal(mainSource.includes('runBatch: ({ source, context, excludeFeedIds, excludeAccountIds, automaticBatchSize }) => service.refreshAll({'), true);
   assert.match(mainSource, /deferDockBadge: true/);
-  assert.equal(mainSource.includes('onFinish: ({ context }) => service.finishAutomaticRefreshOperation(context)'), true);
+  assert.equal(mainSource.includes('await service.finishAutomaticRefreshOperation(context);'), true);
   assert.equal(mainSource.includes("runAutomaticRefresh('scheduled')"), true);
   assert.equal(mainSource.includes("runAutomaticRefresh('startup')"), true);
   assert.equal(mainSource.includes('onAutomaticRefreshScheduleChanged: () => automaticRefreshWake?.()'), true);

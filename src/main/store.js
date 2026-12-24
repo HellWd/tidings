@@ -1050,6 +1050,8 @@ function ensureSettingsShape(settings) {
     ...(settings.general || {}),
     performanceMode,
     categoryDisplayMode,
+    closeToTray: settings.general?.closeToTray !== false,
+    notifyNewArticles: settings.general?.notifyNewArticles === true,
     refreshIntervalMinutes: normalizeRefreshIntervalMinutes(settings.general?.refreshIntervalMinutes),
     initialUnreadWindowDays: clampNumber(
       settings.general?.initialUnreadWindowDays,
