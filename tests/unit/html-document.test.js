@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
-const { parseHtmlDocument } = require('../../src/main/html-document');
+const { parseHtmlDocument, htmlLinks } = require('../../src/main/html-document');
 
 test('keeps documents that share a window apart', () => {
   const first = parseHtmlDocument('<title>One</title><a href="page">link</a>', 'https://one.example/dir/');
@@ -13,6 +13,18 @@ test('keeps documents that share a window apart', () => {
   assert.equal(first.title, 'One');
   assert.equal(second.title, '');
   assert.equal(plain.baseURI, 'about:blank');
+});
+
+test('lists page links the way a document would', () => {
+  const html = `<!doctype html><head><LINK REL="icon" HREF="/a.png?x=1&amp;y=2" href="/ignored.png"><link rel=shortcut\\ icon href=b.ico>
+    <link rel="stylesheet"><link href="/only"><!-- <link rel="icon" href="/comment"> -->
+    <script>"<link rel=icon href=/script>"</script><title><link rel="icon" href="/title"></title>
+    <noscript><link rel="icon" href="/noscript"></noscript></head><body><p><link rel="icon" href="/body/>`;
+  const fromDocument = [...parseHtmlDocument(html).querySelectorAll('link[rel][href]')]
+    .map((link) => [link.getAttribute('rel'), link.getAttribute('href')]);
+  assert.deepEqual(htmlLinks(html).map((link) => [link.rel, link.href]), fromDocument);
+  assert.ok(fromDocument.length >= 3);
+  assert.deepEqual(htmlLinks(null), []);
 });
 
 test('runs no scripts from the parsed page', () => {

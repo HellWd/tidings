@@ -1,3 +1,5 @@
+const { Parser } = require('htmlparser2');
+
 let shared = null;
 
 // Parses HTML into a document that runs nothing and loads nothing. Every
@@ -15,4 +17,17 @@ function parseHtmlDocument(html = '', url = 'about:blank') {
   return shared.parser.parseFromString(String(html), 'text/html');
 }
 
-module.exports = { parseHtmlDocument };
+// Lists the attributes of every <link rel href>. Icons are looked up in the main
+// process on a timer, so this must not bring in jsdom or build whole home pages.
+function htmlLinks(html = '') {
+  const links = [];
+  const parser = new Parser({
+    onopentag: (name, attributes) => {
+      if (name === 'link' && 'rel' in attributes && 'href' in attributes) links.push(attributes);
+    }
+  });
+  parser.end(String(html));
+  return links;
+}
+
+module.exports = { parseHtmlDocument, htmlLinks };
