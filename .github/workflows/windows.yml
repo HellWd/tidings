@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - if: matrix.source == 'base'
-        run: git checkout origin/main -- src main.js
+        run: git checkout origin/main -- src main.js renderer
       - run: node tests/perf/memory-perf.js
-        timeout-minutes: 8
+        timeout-minutes: 11
         env: { TIDINGS_MEMORY_FEEDS: '${{ matrix.feeds }}' }

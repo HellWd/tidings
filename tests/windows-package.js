@@ -185,9 +185,9 @@ async function checkUpdate(executable, setup) {
   });
   const previousDataDir = process.env.TIDINGS_DATA_DIR;
   await withLibrary(async (library, env) => {
-    const app = await _electron.launch({ executablePath: executable, args: ['--hidden'], env, timeout: 60_000 });
+    const app = await _electron.launch({ executablePath: executable, env, timeout: 60_000 });
     const page = await app.firstWindow();
-    await page.locator('html[data-platform="win32"]').waitFor({ state: 'attached', timeout: 30_000 });
+    await page.locator('html[data-platform="win32"]').waitFor({ timeout: 30_000 });
     // The app itself asks the real GitHub, whatever is released there right now.
     const found = await page.evaluate(() => window.tidings.checkForUpdates());
     assert.equal(found?.error, '', `checking GitHub for updates failed: ${found?.error}`);
