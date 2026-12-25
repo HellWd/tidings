@@ -3862,6 +3862,52 @@ test('batch adds feed URLs from the discovery modal and shows per-item results',
   }
 });
 
+test('fetches public RSSHub feeds from the configured instance', async () => {
+  const requests = [];
+  const server = require('node:http').createServer((req, res) => {
+    requests.push(req.url);
+    res.setHeader('content-type', 'application/rss+xml; charset=utf-8');
+    res.end(`<?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0"><channel><title>Own instance</title>
+        <item><title>Own item</title><link>https://example.org/item</link><guid>own-item</guid></item>
+      </channel></rss>`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tidings-e2e-rsshub-instance-'));
+  const app = await electron.launch({ args: ['.'], env: launchEnv(dataDir) });
+  try {
+    const page = await app.firstWindow();
+    await page.locator('#btnSettings').click();
+    await page.locator('[data-settings-tab="feeds"]').click();
+    await page.locator('#rssHubSettings summary').click();
+    const address = page.locator('[data-setting="rsshub.baseUrl"]');
+    const key = page.locator('[data-setting="rsshub.accessKey"]');
+    await address.fill('not-an-address');
+    await address.press('Tab');
+    await expect(page.locator('#toast')).toContainText('RSSHub 实例地址无效');
+    await address.fill(`${baseUrl}/`);
+    await address.press('Tab');
+    await expect(address).toHaveValue(baseUrl);
+    await expect(page.locator('#rssHubSettings summary')).toContainText('已配置');
+    await key.fill('e2e-key');
+    await key.press('Tab');
+    await expect(key).toHaveValue('••••');
+
+    const source = 'https://rsshub.bestblogs.dev/anthropic/news';
+    const added = await page.evaluate((text) => window.tidings.addFeeds('e2e-rsshub', { text }), source);
+    expect(added.added).toBe(1);
+    expect(requests.some((url) => /^\/anthropic\/news\?code=[0-9a-f]{32}$/.test(url))).toBe(true);
+    const snapshot = await page.evaluate(() => window.tidings.getSnapshot());
+    expect(snapshot.feedsRaw.find((feed) => feed.title === 'Own instance').xmlUrl).toBe(source);
+    expect(JSON.stringify(snapshot)).not.toContain('e2e-key');
+    if (process.env.RSSHUB_SHOT) await page.screenshot({ path: process.env.RSSHUB_SHOT });
+  } finally {
+    await app.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('discovers a relative feed from an HTML homepage', async () => {
   let port = 0;
   const server = require('node:http').createServer((req, res) => {

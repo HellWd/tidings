@@ -1194,6 +1194,10 @@ function ensureSettingsShape(settings) {
     accounts: (Array.isArray(settings.sync?.accounts) ? settings.sync.accounts : [])
       .map((account, index) => normalizeSyncAccount(account, index))
   };
+  settings.rsshub = {
+    baseUrl: String(settings.rsshub?.baseUrl || ''),
+    accessKey: String(settings.rsshub?.accessKey || '')
+  };
   settings.toolbar = normalizeToolbarSettings(settings.toolbar || {});
   normalizeShortcutSettings(settings);
   return settings;
@@ -1284,6 +1288,8 @@ class JsonStore {
     this.persistedAiRuntime = {};
     this.persistedSyncDisk = {};
     this.persistedSyncRuntime = {};
+    this.persistedRssHubDisk = {};
+    this.persistedRssHubRuntime = {};
     this.canonicalEntryRevision = 0;
     this.migrationEntryWriteBlocked = false;
     this.dataRevision = 0;
@@ -1461,6 +1467,8 @@ class JsonStore {
     this.persistedAiRuntime = structuredClone(this.data.settings?.ai || {});
     this.persistedSyncDisk = structuredClone(diskData.settings?.sync || {});
     this.persistedSyncRuntime = structuredClone(this.data.settings?.sync || {});
+    this.persistedRssHubDisk = structuredClone(diskData.settings?.rsshub || {});
+    this.persistedRssHubRuntime = structuredClone(this.data.settings?.rsshub || {});
     this.canonicalEntryRevision += 1;
     if (entryIdsChanged) this.entryPersistenceTarget()?.replaceEntries(this.data.entries);
     if (!options.deferSave && !recoveredJson && !migrateSecrets && !migratedAiEndpointCredentials && !sanitizePlaintextSecrets) {
@@ -1543,7 +1551,9 @@ class JsonStore {
       previousAiDisk: this.persistedAiDisk,
       previousAiRuntime: this.persistedAiRuntime,
       previousSyncDisk: this.persistedSyncDisk,
-      previousSyncRuntime: this.persistedSyncRuntime
+      previousSyncRuntime: this.persistedSyncRuntime,
+      previousRssHubDisk: this.persistedRssHubDisk,
+      previousRssHubRuntime: this.persistedRssHubRuntime
     }) || jsonData;
     try {
       fs.writeFileSync(tmp, JSON.stringify(diskData, null, 2), { mode: 0o600 });
@@ -1554,6 +1564,8 @@ class JsonStore {
       this.persistedAiRuntime = structuredClone(this.data.settings?.ai || {});
       this.persistedSyncDisk = structuredClone(diskData.settings?.sync || {});
       this.persistedSyncRuntime = structuredClone(this.data.settings?.sync || {});
+      this.persistedRssHubDisk = structuredClone(diskData.settings?.rsshub || {});
+      this.persistedRssHubRuntime = structuredClone(this.data.settings?.rsshub || {});
     } catch (error) {
       try { fs.rmSync(tmp, { force: true }); } catch {}
       throw error;
@@ -1893,7 +1905,9 @@ class JsonStore {
       persistedAiDisk: structuredClone(this.persistedAiDisk),
       persistedAiRuntime: structuredClone(this.persistedAiRuntime),
       persistedSyncDisk: structuredClone(this.persistedSyncDisk),
-      persistedSyncRuntime: structuredClone(this.persistedSyncRuntime)
+      persistedSyncRuntime: structuredClone(this.persistedSyncRuntime),
+      persistedRssHubDisk: structuredClone(this.persistedRssHubDisk),
+      persistedRssHubRuntime: structuredClone(this.persistedRssHubRuntime)
     } : null;
     this.saveBatchDepth += 1;
     let completed = false;
@@ -1941,6 +1955,8 @@ class JsonStore {
           this.persistedAiRuntime = previous.persistedAiRuntime;
           this.persistedSyncDisk = previous.persistedSyncDisk;
           this.persistedSyncRuntime = previous.persistedSyncRuntime;
+          this.persistedRssHubDisk = previous.persistedRssHubDisk;
+          this.persistedRssHubRuntime = previous.persistedRssHubRuntime;
         }
       }
       throw error;

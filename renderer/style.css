@@ -2183,6 +2183,11 @@ button[data-tooltip]:not(.read-exit):not(.modal-close) { position: relative; }
 
 .set-input { border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 13px; width: 120px; text-align: right; outline: none; }
 .set-input.wide { width: 100%; text-align: left; margin-top: 6px; }
+.rsshub-instance { padding: 12px 18px; }
+.rsshub-instance summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.rsshub-instance[open] summary { margin-bottom: 10px; }
+.rsshub-instance summary span { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+.rsshub-instance .set-row > .set-input.wide { width: 260px; max-width: 50%; }
 .set-row > .set-input.wide { width: 150px; max-width: 34%; margin-top: 0; text-align: left; }
 .set-input:focus { border-color: var(--brand); }
 .set-select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; background: var(--input-bg); color: var(--text); cursor: pointer; }

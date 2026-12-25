@@ -154,7 +154,7 @@ For supported communities such as V2EX and LINUX DO, Tidings fetches and display
   - Windows: `%APPDATA%\TidingsReader`
 - **Migration & backups**: Back up your existing library before upgrading from earlier editions. OPML transfers subscriptions only (highlights and read state are stored separately). Treat exported OPML and config packages as private—they may include personal feed URLs, local paths, or optional credentials.
 - **Cross-device sync**: Connect your own **FreshRSS** server in **Settings → Sync accounts** for two-way sync of subscriptions, categories, read state, and starred articles.
-- **Network behavior**: Starter feeds are added only when you explicitly import them. Refreshing, full-text fetching, and media loading contact the relevant sites directly. If adding an `rsshub.app` feed fails, Tidings may fall back to public mirrors—use a trusted private instance for private feeds.
+- **Network behavior**: Starter feeds are added only when you explicitly import them. Refreshing, full-text fetching, and media loading contact the relevant sites directly. If adding an `rsshub.app` feed fails, Tidings may fall back to public mirrors—use a trusted private instance for private feeds. Enter its address and access key in **Settings → Feeds → Your RSSHub instance** to fetch feeds from public RSSHub instances through it.
 
 ### Keyboard Shortcuts (Customizable in Settings → Shortcuts)
 

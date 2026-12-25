@@ -15,6 +15,7 @@ const {
   childPolicyFromFetch,
   discardResponseBody
 } = require('./network-policy');
+const { DEFAULT_RSSHUB_BASE_URL, withoutAccessCode } = require('./rsshub-instance');
 
 const parser = new Parser({
   timeout: 15000,
@@ -45,7 +46,6 @@ const FETCH_HEADERS = {
   'user-agent': 'Tidings/1.1',
   accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/json, text/xml, application/xml, text/html;q=0.4, */*;q=0.1'
 };
-const RSSHUB_BASE_URL = (process.env.TIDINGS_RSSHUB_BASE_URL || 'https://rsshub.rssforever.com').replace(/\/+$/, '');
 const ICON_MAX_BYTES = 256 * 1024;
 const ICON_HEADERS = {
   'user-agent': FETCH_HEADERS['user-agent'],
@@ -888,7 +888,7 @@ function decodeEmbeddedUrlText(value = '') {
 }
 
 function rssHubUrl(route) {
-  return `${RSSHUB_BASE_URL}${route.startsWith('/') ? route : `/${route}`}`;
+  return `${DEFAULT_RSSHUB_BASE_URL}${route.startsWith('/') ? route : `/${route}`}`;
 }
 
 function routeSegment(value = '') {
@@ -2616,10 +2616,15 @@ async function parseFeedUrl(url, options = {}) {
       assertWithinBudget();
       return { ...foloFeed, feedUrl: foloFeed.feedUrl || url, discoveredFromHtml: false };
     }
-    const fetched = await fetchWithinBudget(url, options.networkPolicy || explicitFeedRootPolicy(url));
+    // requestUrl asks another instance for the same feed; url stays its identity.
+    const requestUrl = options.requestUrl || url;
+    const redirected = requestUrl !== url;
+    const fetched = await fetchWithinBudget(requestUrl, options.networkPolicy || explicitFeedRootPolicy(requestUrl));
+    if (redirected) fetched.url = withoutAccessCode(fetched.url || requestUrl);
+    const feedUrl = redirected ? url : (fetched.url || url);
     if (fetched.notModified) {
       return {
-        feedUrl: fetched.url || url,
+        feedUrl,
         htmlUrl: '',
         iconUrl: '',
         iconSourceUrl: '',
@@ -2629,7 +2634,7 @@ async function parseFeedUrl(url, options = {}) {
         status: fetched.status,
         etag: fetched.etag || '',
         lastModified: fetched.lastModified || '',
-        canonicalFeedUrl: fetched.url || url
+        canonicalFeedUrl: feedUrl
       };
     }
     try {
@@ -2637,6 +2642,7 @@ async function parseFeedUrl(url, options = {}) {
       assertWithinBudget();
       return {
         ...parsed,
+        ...(redirected ? { feedUrl: url } : {}),
         discoveredFromHtml: false,
         notModified: false,
         status: fetched.status,
@@ -2645,7 +2651,7 @@ async function parseFeedUrl(url, options = {}) {
       };
     } catch (directError) {
       const candidates = Array.isArray(directError.feedCandidates) ? directError.feedCandidates : [];
-      if (!candidates.length) throw directError;
+      if (redirected || !candidates.length) throw directError;
       const candidatePolicy = childPolicyFromFetch(fetched, url);
       for (const candidate of candidates) {
         try {

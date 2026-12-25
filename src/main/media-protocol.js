@@ -5,6 +5,7 @@ const {
   normalizeFeedHtml
 } = require('./feed-service');
 const { childPolicyForRoot, fetchWithPolicy, discardResponseBody } = require('./network-policy');
+const { rssHubRequestUrl } = require('./rsshub-instance');
 const {
   safeReadableToWeb,
   cancelWebReaderSafely,
@@ -285,7 +286,9 @@ function imageReferrer(value, source) {
 function entryNetworkRoot(service, entry, feed, source) {
   const account = (service.data.settings?.sync?.accounts || [])
     .find((item) => item.id === entry.accountId);
-  return account?.serverUrl || feed?.xmlUrl || entry.link || source;
+  return account?.serverUrl
+    || rssHubRequestUrl(feed?.xmlUrl, service.data.settings?.rsshub)
+    || feed?.xmlUrl || entry.link || source;
 }
 
 function hasRequestSensitiveVary(response) {

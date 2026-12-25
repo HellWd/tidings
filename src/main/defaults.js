@@ -102,6 +102,10 @@ const DEFAULT_SETTINGS = {
   sync: {
     accounts: [],
   },
+  rsshub: {
+    baseUrl: '',
+    accessKey: ''
+  },
   toolbar: {
     articleQuick: ['translate', 'original', 'refresh', 'openExternal', 'star', 'readMode', 'copyLink'],
     articleMore: ['markRead', 'copyTitleLink', 'exportPdf', 'exportMarkdown', 'exportObsidian']

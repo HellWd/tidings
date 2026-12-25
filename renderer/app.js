@@ -221,6 +221,7 @@ const state = {
   showRadar: false,
   settingsTab: 'ai',
   feedSearch: '',
+  rssHubSettingsOpen: false,
   feedSearchComposing: false,
   globalSearchOpen: false,
   globalSearchType: 'feeds',
@@ -2252,6 +2253,7 @@ function errorText(error) {
     IPC_UNTRUSTED_SENDER: 'error.securityBoundary',
     RADAR_QUALITY_FAILED: 'error.radarQualityFailed',
     AI_ENDPOINT_INVALID: 'error.aiEndpointInvalid',
+    RSSHUB_BASE_URL_INVALID: 'error.rssHubBaseUrlInvalid',
     AI_ENDPOINT_CREDENTIALS_FORBIDDEN: 'error.aiEndpointCredentialsForbidden',
     AI_PROVIDER_CONFIG_INCOMPLETE: 'error.aiProviderIncomplete',
     AI_PROVIDER_DISABLED: 'error.aiProviderIncomplete',
@@ -10249,6 +10251,28 @@ function feedManagerRows(feeds = appData.feedsRaw || []) {
   return rows;
 }
 
+const rssHubStatusText = () => t(getSetting('rsshub.baseUrl') ? 'integrations.configured' : 'integrations.notConfigured');
+
+function rssHubSettingsHtml() {
+  const row = (key, path, type, placeholder) => `<label class="set-row"><div class="sr-main"><div class="sr-title">${esc(t(`rsshub.instance.${key}.title`))}</div><div class="sr-desc">${esc(t(`rsshub.instance.${key}.desc`))}</div></div>${inputHtml(path, getSetting(path), type, placeholder)}</label>`;
+  return `
+    <details class="set-card rsshub-instance" id="rssHubSettings" ${state.rssHubSettingsOpen ? 'open' : ''}>
+      <summary>${esc(t('rsshub.instance.title'))}<span>${esc(rssHubStatusText())}</span></summary>
+      ${row('baseUrl', 'rsshub.baseUrl', 'text', 'https://rsshub.example.com')}
+      ${row('accessKey', 'rsshub.accessKey', 'password', '')}
+    </details>`;
+}
+
+// Saving normalizes the address and may clear the key. Update the fields in place
+// so that the one being edited next keeps its focus.
+function syncRssHubSettingsForm() {
+  document.querySelectorAll('#rssHubSettings [data-setting]').forEach((input) => {
+    if (input !== document.activeElement) input.value = getSetting(input.dataset.setting) || '';
+  });
+  const status = $('#rssHubSettings summary span');
+  if (status) status.textContent = rssHubStatusText();
+}
+
 function renderFeedManager() {
   const directAccountId = directSyncAccount()?.id || '';
   const feeds = (appData.feedsRaw || []).filter((feed) => !directAccountId || feed.accountId === directAccountId);
@@ -10283,6 +10307,7 @@ function renderFeedManager() {
         <button class="usage-btn feed-refresh-action" id="settingsRefreshAll">${esc(t('actions.refreshAll'))}</button>
       </div>
     </div>
+    ${rssHubSettingsHtml()}
     <div class="feed-filter-bar">
       <div class="feed-filter-search-row">
         <span class="feed-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
@@ -10772,6 +10797,7 @@ function wireSettingsPane() {
       }
       if (control.dataset.setting === 'ai.apiKey' && !value) return;
       await saveSettings(patchFromPath(control.dataset.setting, value));
+      if (control.dataset.setting.startsWith('rsshub.')) syncRssHubSettingsForm();
       if (control.dataset.setting === 'brief.style' && state.settingsTab === 'ai') {
         renderSettingsPane();
         $('#settingsPane [data-setting="brief.style"]')?.focus();
@@ -10878,6 +10904,7 @@ function wireSettingsPane() {
   $('#settingsManageCategories')?.addEventListener('click', (event) => categoryManagerDialog(event.currentTarget));
   $('#settingsImportOpml')?.addEventListener('click', () => chooseOpmlTargetAndImport().catch(() => {}));
   $('#settingsExportOpml')?.addEventListener('click', exportOpml);
+  $('#rssHubSettings')?.addEventListener('toggle', (event) => { state.rssHubSettingsOpen = event.currentTarget.open; });
   $('#settingsRefreshAll')?.addEventListener('click', () => refreshAll({ forceGlobal: true }));
   $('#btnClearCache')?.addEventListener('click', clearCache);
   $('#btnToggleLogs')?.addEventListener('click', toggleRecentLogs);

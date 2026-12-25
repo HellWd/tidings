@@ -58,7 +58,13 @@ function hasSyncSensitiveData(input = {}) {
   ));
 }
 
+function hasPlaintextRssHubKey(input = {}) {
+  const key = input.settings?.rsshub?.accessKey;
+  return typeof key === 'string' && !!key;
+}
+
 function hasPlaintextSensitiveData(input = {}) {
+  if (hasPlaintextRssHubKey(input)) return true;
   const ai = input.settings?.ai;
   if (syncAccounts(input).some((account) => hasPlainObjectValues(account.credentials))) return true;
   if (!ai) return false;
@@ -117,7 +123,8 @@ class SecretCodec {
     let data = cloneJson(input);
     let ai = data.settings?.ai;
     let accounts = syncAccounts(data);
-    if (!ai?.apiKey && !ai?.providers?.length && !accounts.length) {
+    let rsshub = data.settings?.rsshub;
+    if (!ai?.apiKey && !ai?.providers?.length && !accounts.length && !rsshub?.accessKey) {
       this.storageStatus = 'persistent';
       return data;
     }
@@ -138,6 +145,7 @@ class SecretCodec {
             credentials: this.encode(account.credentials)
           }));
         }
+        if (rsshub) rsshub.accessKey = this.encode(rsshub.accessKey);
         this.storageStatus = 'persistent';
         return data;
       } catch {
@@ -146,6 +154,7 @@ class SecretCodec {
         data = cloneJson(input);
         ai = data.settings?.ai;
         accounts = syncAccounts(data);
+        rsshub = data.settings?.rsshub;
       }
     }
 
@@ -193,7 +202,17 @@ class SecretCodec {
         };
       });
     }
+    if (rsshub) {
+      rsshub.accessKey = protectedOrSanitized(
+        rsshub.accessKey,
+        context.previousRssHubRuntime?.accessKey,
+        context.previousRssHubDisk?.accessKey,
+        '',
+        () => ''
+      );
+    }
     const preservedProtectedSecrets = hasSensitiveData(previousDisk)
+      || isProtectedValue(context.previousRssHubDisk?.accessKey)
       || hasSyncSensitiveData({ settings: { sync: previousSyncDisk } });
     this.storageStatus = volatileSecrets ? 'session' : (preservedProtectedSecrets ? 'unavailable' : 'persistent');
     return data;
@@ -227,6 +246,9 @@ class SecretCodec {
         credentials: decodeOrFallback(account.credentials, {})
       }));
     }
+    if (data.settings?.rsshub) {
+      data.settings.rsshub.accessKey = decodeOrFallback(data.settings.rsshub.accessKey, '');
+    }
     this.storageStatus = unavailable ? 'unavailable' : 'persistent';
     return data;
   }
@@ -237,7 +259,8 @@ class SecretCodec {
 
   needsMigration(input = {}) {
     const ai = input.settings?.ai;
-    const hasPlaintext = syncAccounts(input).some((account) => hasPlainObjectValues(account.credentials))
+    const hasPlaintext = hasPlaintextRssHubKey(input)
+      || syncAccounts(input).some((account) => hasPlainObjectValues(account.credentials))
       || (typeof ai?.apiKey === 'string' && !!ai.apiKey)
       || (ai?.providers || []).some((provider) => (
         (typeof provider.apiKey === 'string' && !!provider.apiKey)

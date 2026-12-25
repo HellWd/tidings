@@ -45,6 +45,7 @@ const {
   validateRssHubFallbackCandidate,
   findRssHubFallback
 } = require('./rsshub-fallback');
+const { normalizeRssHubBaseUrl, rssHubRequestUrl } = require('./rsshub-instance');
 const { createErrorDiagnostic, formatErrorDiagnostic, normalizeError } = require('./error-diagnostics');
 const aiService = require('./ai-service');
 const { AI_DISCLOSURE_VERSION, INSECURE_HTTP_CONSENT_VERSION, disclosureFor, endpointOrigin } = require('./ai-consent');
@@ -142,9 +143,18 @@ function entryNetworkUrls(entry = {}) {
   return urls;
 }
 
+// Local feeds only: a synced account's feeds are fetched by its server.
+function feedRequestUrl(data, feed) {
+  return feed && !feed.accountId ? rssHubRequestUrl(feed.xmlUrl, data.settings?.rsshub) : '';
+}
+
+function feedNetworkUrl(data, feed) {
+  return feedRequestUrl(data, feed) || feed?.xmlUrl || '';
+}
+
 function entryNetworkRoot(data, entry, feed) {
   const account = (data.settings?.sync?.accounts || []).find((item) => item.id === entry.accountId);
-  return account?.serverUrl || feed?.xmlUrl || entry.link;
+  return account?.serverUrl || feedNetworkUrl(data, feed) || entry.link;
 }
 
 function readableContentLength(value = '') {
@@ -6764,6 +6774,10 @@ class TidingsService {
         ...settings.sync,
         accounts: this.listSyncAccounts()
       },
+      rsshub: {
+        ...settings.rsshub,
+        accessKey: maskSecret(settings.rsshub?.accessKey)
+      },
       ai: {
         ...settings.ai,
         credentialStorageStatus: this.store.credentialStorageStatus(),
@@ -7276,7 +7290,7 @@ class TidingsService {
       phase: 'feed-refresh',
       source: context.source || '',
       feedId: feed.id,
-      url: feed.xmlUrl,
+      url: feedNetworkUrl(this.data, feed),
       appVersion: APP_VERSION
     });
     try {
@@ -7408,7 +7422,9 @@ class TidingsService {
       const waitForParseAdmission = async () => {
         if (automaticRefresh) await this.waitForAutomaticParseAdmission(feedId);
       };
+      const requestUrl = feedRequestUrl(this.data, feed);
       const parsed = commitContext?.parsed || options.parsedFeed || await this.parseFeed(feed.xmlUrl, {
+        ...(requestUrl ? { requestUrl } : {}),
         limit: options.limit || 25,
         fetchSubtitles: options.fetchSubtitles,
         timeoutMs: options.timeoutMs || 60000,
@@ -7709,7 +7725,7 @@ class TidingsService {
       const account = remoteAuthoritative
         ? (this.data.settings.sync?.accounts || []).find((item) => item.id === feed.accountId)
         : null;
-      const policyRoot = remoteAuthoritative ? (account?.serverUrl || feed.iconSourceUrl) : feed.xmlUrl;
+      const policyRoot = remoteAuthoritative ? (account?.serverUrl || feed.iconSourceUrl) : feedNetworkUrl(this.data, feed);
       const networkPolicy = await childPolicyForRoot(policyRoot, { timeoutMs });
       const iconFeed = !feed.iconUrl && feed.iconSourceUrl
         ? { ...feed, iconUrl: feed.iconSourceUrl }
@@ -8217,7 +8233,7 @@ class TidingsService {
     const timeoutMs = options.timeoutMs || 15000;
     let networkPolicyPromise = null;
     const getNetworkPolicy = () => {
-      if (!networkPolicyPromise) networkPolicyPromise = childPolicyForRoot(feed?.xmlUrl || entry.link, { timeoutMs });
+      if (!networkPolicyPromise) networkPolicyPromise = childPolicyForRoot(feedNetworkUrl(this.data, feed) || entry.link, { timeoutMs });
       return networkPolicyPromise;
     };
     const fullTextPatch = needsFullText ? (async () => {
@@ -8386,7 +8402,7 @@ class TidingsService {
     if (!entry.link || !hasEntryAttachmentProvider(entry, { key: FORUM_COMMENT_ATTACHMENT_KEY })) return entry;
     const feed = this.data.feeds.find((item) => item.id === entry.feedId);
     const timeoutMs = options.timeoutMs || 10000;
-    const networkPolicyPromise = childPolicyForRoot(feed?.xmlUrl || entry.link, { timeoutMs });
+    const networkPolicyPromise = childPolicyForRoot(feedNetworkUrl(this.data, feed) || entry.link, { timeoutMs });
     const patch = await enrichEntryAttachments(entry, {
       ...options,
       key: FORUM_COMMENT_ATTACHMENT_KEY,
@@ -8790,7 +8806,9 @@ class TidingsService {
             })
           };
       item.feed = this.data.feeds.find((feed) => feed.id === item.result?.feedId) || item.feed;
+      // Public instances are not offered for a feed that uses the configured one.
       const rssHubFallback = !plan.error && !item.result?.ok && parseRssHubAppUrl(item.feed?.xmlUrl)
+        && !feedRequestUrl(this.data, item.feed)
         ? await this.detectRssHubFallback(item.feed.xmlUrl)
         : null;
       const payload = {
@@ -9423,8 +9441,44 @@ class TidingsService {
     return { ...result, format: exportFormatLabel(normalized) };
   }
 
+  normalizeRssHubPatch(patch) {
+    const current = this.data.settings.rsshub || {};
+    const next = {};
+    if (patch.baseUrl !== undefined) {
+      next.baseUrl = normalizeRssHubBaseUrl(patch.baseUrl);
+      if (next.baseUrl === null) throw productError('RSSHUB_BASE_URL_INVALID');
+      // The key belongs to one server, so do not use it with a different one.
+      const host = (value) => (value ? new URL(value).hostname : '');
+      if (current.baseUrl && host(next.baseUrl) !== host(current.baseUrl)) next.accessKey = '';
+    }
+    if (patch.accessKey !== undefined && !isMaskedSecret(patch.accessKey)) {
+      next.accessKey = String(patch.accessKey || '').trim();
+    }
+    return next;
+  }
+
+  // Cache validators and retry delays came from the previously used server.
+  resetFeedsForRssHubChange(previousSettings) {
+    let changed = false;
+    for (const feed of this.data.feeds || []) {
+      if (feed.accountId) continue;
+      if (rssHubRequestUrl(feed.xmlUrl, previousSettings) === feedRequestUrl(this.data, feed)) continue;
+      Object.assign(feed, {
+        httpEtag: '',
+        httpLastModified: '',
+        refreshFailureCount: 0,
+        refreshRetryAt: '',
+        serverRetryAt: '',
+        nextRefreshAt: ''
+      });
+      changed = true;
+    }
+    if (changed) this.store.save();
+  }
+
   preserveSettingsSecrets(patch = {}) {
     const next = structuredClone(patch);
+    if (next.rsshub) next.rsshub = this.normalizeRssHubPatch(next.rsshub);
     if (!next.ai) return next;
     const currentAi = this.data.settings.ai || {};
     const legacyProviderType = next.ai.provider || currentAi.provider || 'openai-compatible';
@@ -9475,7 +9529,9 @@ class TidingsService {
       });
     }
     const previousAutoLaunch = !!this.data.settings.general.autoLaunch;
+    const previousRssHub = { ...this.data.settings.rsshub };
     const settings = this.store.updateSettings(preservedPatch);
+    if (preservedPatch.rsshub) this.resetFeedsForRssHubChange(previousRssHub);
     if (app && previousAutoLaunch !== !!settings.general.autoLaunch) {
       try {
         app.setLoginItemSettings({
