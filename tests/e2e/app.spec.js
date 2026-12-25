@@ -2291,7 +2291,7 @@ test('launches Tidings and renders core reader surfaces', async () => {
   await expect(page.locator('#feedsBody')).not.toContainText('阮一峰的网络日志');
   await expect(page.locator('#feedsBody')).not.toContainText('Hacker News');
   await expect(page.locator('#listBody')).toContainText('从你的订阅开始');
-  await expect(page.locator('.list-empty-onboarding')).toContainText('Tidings RSS 精选的 200 个订阅源');
+  await expect(page.locator('.list-empty-onboarding')).toContainText('Tidings RSS 精选的近 200 个订阅源');
   await expect(page.locator('#btnStarterFeeds')).toHaveText('一键导入精选 200');
   await expect(page.locator('#btnEmptyAddFeed')).toBeVisible();
   await expect(page.locator('#btnEmptyImportOpml')).toBeVisible();
@@ -8004,6 +8004,46 @@ test('loads article images through the configured system proxy when DNS returns 
   }
 });
 
+test('refreshes a feed that redirects to another site through the system proxy', async () => {
+  const proxyRequests = [];
+  const proxyServer = require('node:http').createServer((req, res) => {
+    proxyRequests.push(req.url);
+    if (req.url === 'http://old.example/feed') {
+      res.writeHead(301, { location: '/feed/' });
+      res.end();
+    } else if (req.url === 'http://old.example/feed/') {
+      res.writeHead(302, { location: 'http://new.example/rss.xml' });
+      res.end();
+    } else if (req.url === 'http://new.example/rss.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml' });
+      res.end('<?xml version="1.0"?><rss version="2.0"><channel><title>Moved Feed</title><item><title>Moved entry</title><link>http://new.example/1</link><guid>1</guid></item></channel></rss>');
+    } else {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  await new Promise((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tidings-proxy-redirect-'));
+  const app = await electron.launch({ args: ['.'], env: launchEnv(dataDir) });
+  try {
+    const page = await app.firstWindow();
+    await app.evaluate(async ({ session }, { port }) => {
+      await session.fromPartition('tidings-system-proxy').setProxy({ proxyRules: `127.0.0.1:${port}` });
+    }, { port: proxyServer.address().port });
+    const feed = await page.evaluate(async () => {
+      await window.tidings.addFeed({ title: 'Old Feed', xmlUrl: 'http://old.example/feed', category: 'Proxy' });
+      return (await window.tidings.getSnapshot()).feedsRaw[0];
+    });
+    expect(feed).toMatchObject({ title: 'Moved Feed', status: 'ok' });
+    expect(proxyRequests).toContain('http://new.example/rss.xml');
+  } finally {
+    await app.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    proxyServer.closeAllConnections?.();
+    await new Promise((resolve) => proxyServer.close(resolve));
+  }
+});
+
 test('loads public article content from a private RSS aggregator through a fake-IP system proxy', async () => {
   const proxyRequests = [];
   const proxyServer = require('node:http').createServer((req, res) => {
@@ -9220,10 +9260,10 @@ test('imports the bundled Top 200 locally on demand and ignores duplicate import
         categories: snapshot.categories.length
       };
     });
-    expect(state).toEqual({ feeds: 200, remote: 0, categories: 14 });
+    expect(state).toEqual({ feeds: 199, remote: 0, categories: 14 });
     const repeat = await page.evaluate(() => window.tidings.importStarterFeeds());
-    expect(repeat.duplicates).toBe(200);
-    expect(await app.evaluate(() => global.starterRefreshes)).toEqual([['import', 200]]);
+    expect(repeat.duplicates).toBe(199);
+    expect(await app.evaluate(() => global.starterRefreshes)).toEqual([['import', 199]]);
   } finally {
     await app.close();
     fs.rmSync(dataDir, { recursive: true, force: true });

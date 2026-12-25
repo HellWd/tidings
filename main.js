@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, shell, protocol, powerMonitor, session, dialog, clipboard, nativeImage, nativeTheme, crashReporter } = require('electron');
+const { app, BrowserWindow, Menu, Tray, net, shell, protocol, powerMonitor, session, dialog, clipboard, nativeImage, nativeTheme, crashReporter } = require('electron');
 const path = require('path');
 const packageJson = require('./package.json');
 const { StartupDiagnostics } = require('./src/main/startup-diagnostics');
@@ -19,6 +19,7 @@ const {
   installElectronResponseHeaderGuard,
   isRecoverableElectronFetchHeaderError
 } = require('./src/main/electron-response-headers');
+const { createRedirectAwareFetch } = require('./src/main/electron-redirect-fetch');
 const {
   installReadableToWebGuard,
   observeElectronFetchResponse,
@@ -428,7 +429,11 @@ if (hasSingleInstanceLock && !quitOnly) app.whenReady().then(async () => {
     logService.info('Encoded non-ByteString response headers', { host, headers: headers.join(',') });
   });
   const browserUserAgent = proxySession.getUserAgent();
-  const outboundFetch = (url, options = {}) => proxySession.fetch(url, {
+  const redirectAwareFetch = createRedirectAwareFetch({
+    session: proxySession,
+    request: (options) => net.request(options)
+  });
+  const outboundFetch = (url, options = {}) => redirectAwareFetch(url, {
     ...options,
     credentials: 'omit',
     cache: 'no-store'

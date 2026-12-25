@@ -52,6 +52,7 @@ src/main/brief-service.js
 src/main/config-package.js
 src/main/daily-radar-scheduler.js
 src/main/defaults.js
+src/main/electron-redirect-fetch.js
 src/main/electron-response-headers.js
 src/main/entry-attachments.js
 src/main/entry-lightweight-projection.js
